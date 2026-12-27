@@ -13,10 +13,17 @@ enum ItemType: string
 {
     case Song = 'song';
     case Ad = 'ad';
+
+    /** The station talking about itself, such as for a show or contest. */
+    case Promo = 'promo';
+
     case Jingle = 'jingle';
 
     /** News, interviews and whole shows. */
     case Talk = 'talk';
+
+    /** Certainly not a song, but it is not known what it is. */
+    case Other = 'other';
 
     /** Many sources never say what an item is. */
     case Unknown = 'unknown';

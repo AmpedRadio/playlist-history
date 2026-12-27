@@ -60,15 +60,38 @@ Reports may be late. When you read a history list, set `isPast: true` and pass `
 
 All times are in UTC. `startIsEstimated` is true when the source did not say when an item started. `endIsEstimated` is true when the end was worked out from the next item or the length. Call `$history->stop('wxyz')` when a source says that it stopped.
 
-### Ads, jingles and talk
+### Songs, ads, jingles and talk
 
-Everything is saved, but only songs and unknown items are shown. Ask for more with `types`:
+Everything is saved with a type: song, ad, promo, jingle, talk, other or unknown. Only songs and unknown items are shown. Ask for more with `types`:
 
 ```php
 $history->search(new PlayQuery('wxyz', types: ItemType::cases()));
 ```
 
 `nowPlaying()` returns null during an ad.
+
+Pass the source's own word for an item as `category`, and `TypeRules` works out the type:
+
+```php
+$history = new PlaylistHistory($storage, new HistoryConfig(
+    typeRules: new TypeRules(
+        categories: ['GOLD' => ItemType::Song, 'K7' => ItemType::Ad],
+        minimumSongLength: 30.0,
+    ),
+));
+```
+
+1. Your own `categories` come first.
+2. Then the `type` in the report, if the source is clear about it.
+3. Then the default categories, such as "commercial", "promo", "jingle" and "news".
+4. Then the length. An item reported as shorter than `minimumSongLength`, 30 seconds by default, is `Other`. A song that was cut short is still a song.
+
+Use `stationTypeRules` when stations need different rules. To find categories without a rule, and to sort the history again after changing the rules:
+
+```php
+$history->categories('wxyz', from: $lastMonth); // Each category, how often it was used, and its type
+$history->applyTypeRules('wxyz');               // Corrected plays stay as they are
+```
 
 ### Searching
 

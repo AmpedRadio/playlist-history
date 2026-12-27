@@ -65,6 +65,7 @@ final readonly class PlayReport
     /**
      * @param string $station Your own ID for the station.
      * @param string $source Your own name for where the report came from, such as "zetta".
+     * @param ItemType $type Only when the source is clear about it. TypeRules looks at the category and length.
      * @param DateTimeImmutable|null $startedAt Only when the source said so. Otherwise the time of recording is used.
      * @param float|null $duration In seconds.
      * @param string|null $category The source's own word for the kind of item, such as "MUS".

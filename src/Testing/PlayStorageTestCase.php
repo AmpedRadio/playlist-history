@@ -52,6 +52,7 @@ abstract class PlayStorageTestCase extends TestCase
             startedAt: $this->time('12:00:00.123'),
             lastSeenAt: $this->time('12:01:00.100'),
             type: ItemType::Song,
+            reportedType: ItemType::Ad,
             startIsEstimated: true,
             endedAt: $this->time('12:03:38'),
             endIsEstimated: true,
@@ -188,6 +189,20 @@ abstract class PlayStorageTestCase extends TestCase
     }
 
     #[Test]
+    public function it_counts_categories(): void
+    {
+        $this->storage->save($this->play('old', '11:00:00', category: 'OLD'));
+        $this->storage->save($this->play('a', '12:00:00', category: 'COM'));
+        $this->storage->save($this->play('b', '12:01:00', category: 'MUS'));
+        $this->storage->save($this->play('c', '12:02:00', category: 'MUS')->hiddenAt($this->time('13:00:00')));
+        $this->storage->save($this->play('d', '12:03:00', category: '42'));
+        $this->storage->save($this->play('none', '12:04:00'));
+        $this->storage->save($this->play('other', '12:05:00', station: 'other', category: 'COM'));
+
+        self::assertSame(['MUS' => 2, '42' => 1, 'COM' => 1], $this->storage->countCategories('wxyz', $this->time('12:00:00')));
+    }
+
+    #[Test]
     public function it_forgets_old_original_messages(): void
     {
         $this->storage->save($this->play('old', '12:00:00', payload: 'message'));
@@ -226,6 +241,7 @@ abstract class PlayStorageTestCase extends TestCase
         string $title = 'Song',
         ?string $sourcePlayId = null,
         ?string $payload = null,
+        ?string $category = null,
     ): Play {
         return new Play(
             id: $id,
@@ -238,6 +254,7 @@ abstract class PlayStorageTestCase extends TestCase
             startedAt: $this->time($time),
             lastSeenAt: $this->time($time),
             type: $type,
+            category: $category,
             sourcePlayId: $sourcePlayId,
             payload: $payload,
         );

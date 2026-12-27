@@ -33,7 +33,7 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
 {
     private const array COLUMNS = [
         'id', 'station', 'source', 'artist', 'title', 'original_artist', 'original_title', 'started_at', 'last_seen_at',
-        'type', 'start_is_estimated', 'ended_at', 'end_is_estimated', 'duration_ms', 'album', 'label', 'isrc', 'category',
+        'type', 'reported_type', 'start_is_estimated', 'ended_at', 'end_is_estimated', 'duration_ms', 'album', 'label', 'isrc', 'category',
         'source_play_id', 'source_track_id', 'song_id', 'corrected_at', 'hidden_at', 'payload', 'search_text',
     ];
 
@@ -92,6 +92,7 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
                     started_at {$time} NOT NULL,
                     last_seen_at {$time} NOT NULL,
                     type VARCHAR(20) NOT NULL,
+                    reported_type VARCHAR(20) NOT NULL,
                     start_is_estimated SMALLINT NOT NULL,
                     ended_at {$time} NULL,
                     end_is_estimated SMALLINT NOT NULL,
@@ -164,6 +165,7 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
             $this->time($play->startedAt),
             $this->time($play->lastSeenAt),
             $play->type->value,
+            $play->reportedType->value,
             (int) $play->startIsEstimated,
             $this->time($play->endedAt),
             (int) $play->endIsEstimated,
@@ -249,6 +251,27 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
         }
 
         return PlayPage::from($this->select(implode(' AND ', $where), $values, limit: $query->limit + 1), $query->limit);
+    }
+
+    #[Override]
+    public function countCategories(string $station, DateTimeImmutable $from): array
+    {
+        $statement = $this->run(
+            "SELECT category, COUNT(*) FROM {$this->prefix}plays WHERE station = ? AND started_at >= ? AND category IS NOT NULL"
+                . ' GROUP BY category ORDER BY COUNT(*) DESC, category',
+            [$station, $this->time($from)],
+        );
+        $counts = [];
+
+        while (is_array($row = $statement->fetch(PDO::FETCH_NUM))) {
+            [$category, $count] = $row;
+
+            if (is_string($category) && is_numeric($count)) {
+                $counts[$category] = (int) $count;
+            }
+        }
+
+        return $counts;
     }
 
     #[Override]
@@ -342,6 +365,7 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
             startedAt: new DateTimeImmutable($read('started_at'), new DateTimeZone('UTC')),
             lastSeenAt: new DateTimeImmutable($read('last_seen_at'), new DateTimeZone('UTC')),
             type: ItemType::tryFrom($read('type')) ?? ItemType::Unknown,
+            reportedType: ItemType::tryFrom($read('reported_type')) ?? ItemType::Unknown,
             startIsEstimated: $read('start_is_estimated') === '1',
             endedAt: $time('ended_at'),
             endIsEstimated: $read('end_is_estimated') === '1',

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace AmpedRadio\PlaylistHistory\Tests\Unit;
 
 use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
+use AmpedRadio\PlaylistHistory\Config\TypeRules;
 use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use AmpedRadio\PlaylistHistory\Exception\PlayNotFoundException;
 use AmpedRadio\PlaylistHistory\Play\ItemType;
 use AmpedRadio\PlaylistHistory\Play\Play;
 use AmpedRadio\PlaylistHistory\Play\PlayReport;
 use AmpedRadio\PlaylistHistory\Play\RecordedPlay;
+use AmpedRadio\PlaylistHistory\Play\UsedCategory;
 use AmpedRadio\PlaylistHistory\PlaylistHistory;
 use AmpedRadio\PlaylistHistory\Storage\MemoryPlayStorage;
 use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
@@ -25,13 +27,16 @@ final class PlaylistHistoryTest extends TestCase
 {
     private FakeClock $clock;
 
+    private MemoryPlayStorage $storage;
+
     private PlaylistHistory $history;
 
     #[Override]
     protected function setUp(): void
     {
         $this->clock = new FakeClock('12:00:00');
-        $this->history = new PlaylistHistory(new MemoryPlayStorage(), clock: $this->clock);
+        $this->storage = new MemoryPlayStorage();
+        $this->history = new PlaylistHistory($this->storage, clock: $this->clock);
     }
 
     #[Test]
@@ -223,6 +228,64 @@ final class PlaylistHistoryTest extends TestCase
     }
 
     #[Test]
+    public function it_sorts_by_category_and_length(): void
+    {
+        self::assertSame(ItemType::Ad, $this->report('12:00:00', 'Buy a car', category: 'Commercial')->play->type);
+        self::assertSame(ItemType::Other, $this->report('12:01:00', 'Whoosh', duration: 15.0)->play->type);
+        self::assertSame(ItemType::Unknown, $this->report('12:02:00', 'A - One', category: 'GOLD')->play->type);
+        // The length came later, from another message about the same item.
+        self::assertSame(ItemType::Unknown, $this->report('12:06:00', 'Boing')->play->type);
+        self::assertSame(ItemType::Other, $this->report('12:06:05', 'Boing', duration: 5.0)->play->type);
+    }
+
+    #[Test]
+    public function it_uses_the_rules_of_the_station(): void
+    {
+        $this->useRules(new HistoryConfig(
+            typeRules: new TypeRules(['X' => ItemType::Ad]),
+            stationTypeRules: ['wxyz' => new TypeRules(['X' => ItemType::Promo])],
+        ));
+
+        self::assertSame(ItemType::Promo, $this->report('12:00:00', 'A - One', category: 'x')->play->type);
+        self::assertSame(ItemType::Ad, $this->history->record(new PlayReport('other', 'test', 'A - One', category: 'X'))->play->type);
+    }
+
+    #[Test]
+    public function it_sorts_the_history_again_when_the_rules_change(): void
+    {
+        $this->report('12:00:00', 'A - One', category: 'K7');
+        $this->report('12:03:00', 'B - Two', category: 'K7');
+        $this->report('12:06:00', 'C - Three', category: 'GOLD');
+        $corrected = $this->report('12:09:00', 'D - Four', category: 'K7')->play->id;
+        $this->history->correct($corrected, type: ItemType::Song);
+        $noon = new DateTimeImmutable('2026-12-27 12:00:00 UTC');
+        self::assertEquals(
+            [new UsedCategory('K7', 3, ItemType::Unknown), new UsedCategory('GOLD', 1, ItemType::Unknown)],
+            $this->history->categories('wxyz', $noon),
+        );
+
+        $this->useRules(new HistoryConfig(typeRules: new TypeRules(['k7' => ItemType::Ad])));
+
+        self::assertSame(1, $this->history->applyTypeRules('wxyz', new DateTimeImmutable('2026-12-27 12:03:00 UTC')));
+        self::assertSame(1, $this->history->applyTypeRules('wxyz'));
+        self::assertSame(0, $this->history->applyTypeRules('wxyz'));
+        self::assertSame(['12:09:00 D - Four', '12:06:00 C - Three'], $this->list());
+        self::assertSame(ItemType::Ad, $this->history->categories('wxyz', $noon)[0]->type);
+    }
+
+    #[Test]
+    public function it_sorts_more_plays_than_fit_on_one_page(): void
+    {
+        for ($number = 0; $number < 501; $number++) {
+            $this->history->record(new PlayReport('wxyz', 'test', "Item {$number}", startedAt: new DateTimeImmutable("2026-12-20 UTC +{$number} minutes"), category: 'K7', isPast: true));
+        }
+
+        $this->useRules(new HistoryConfig(typeRules: new TypeRules(['K7' => ItemType::Ad])));
+
+        self::assertSame(501, $this->history->applyTypeRules('wxyz'));
+    }
+
+    #[Test]
     public function it_saves_ads_but_does_not_list_them(): void
     {
         $this->report('12:00:00', 'A - One');
@@ -298,6 +361,11 @@ final class PlaylistHistoryTest extends TestCase
         new HistoryConfig($quietAfter, $startTolerance, $payloadDays);
     }
 
+    private function useRules(HistoryConfig $config): void
+    {
+        $this->history = new PlaylistHistory($this->storage, $config, $this->clock);
+    }
+
     private function report(
         string $now,
         string $title,
@@ -309,6 +377,7 @@ final class PlaylistHistoryTest extends TestCase
         ?string $payload = null,
         bool $isPast = false,
         string $source = 'test',
+        ?string $category = null,
     ): RecordedPlay {
         $this->clock->set($now);
 
@@ -320,6 +389,7 @@ final class PlaylistHistoryTest extends TestCase
             startedAt: $startedAt === null ? null : new DateTimeImmutable("2026-12-27 {$startedAt} UTC"),
             duration: $duration,
             album: $album,
+            category: $category,
             sourcePlayId: $sourcePlayId,
             payload: $payload,
             isPast: $isPast,

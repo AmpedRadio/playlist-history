@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmpedRadio\PlaylistHistory\Play;
 
+use AmpedRadio\PlaylistHistory\Config\TypeRules;
 use DateTimeImmutable;
 use NoDiscard;
 
@@ -20,6 +21,8 @@ final readonly class Play
      * @param string $station Your own ID for the station.
      * @param string $source Where the first report came from.
      * @param DateTimeImmutable $lastSeenAt When a source last said that this was playing.
+     * @param ItemType $type What it is taken for, after applying TypeRules or a correction.
+     * @param ItemType $reportedType What the source itself said.
      * @param bool $startIsEstimated True when it is only known when the item was first noticed.
      * @param bool $endIsEstimated True when the end was worked out from the next item or the length.
      * @param float|null $duration The length of the item in seconds, as reported. It may have been cut short.
@@ -40,6 +43,7 @@ final readonly class Play
         public DateTimeImmutable $startedAt,
         public DateTimeImmutable $lastSeenAt,
         public ItemType $type = ItemType::Unknown,
+        public ItemType $reportedType = ItemType::Unknown,
         public bool $startIsEstimated = false,
         public ?DateTimeImmutable $endedAt = null,
         public bool $endIsEstimated = false,
@@ -79,7 +83,7 @@ final readonly class Play
 
         if ($this->correctedAt === null) {
             $changes += [
-                'type' => $this->type === ItemType::Unknown ? $report->type : $this->type,
+                'reportedType' => $this->reportedType === ItemType::Unknown ? $report->type : $this->reportedType,
                 'album' => $this->album ?? $report->album,
                 'label' => $this->label ?? $report->label,
                 'isrc' => $this->isrc ?? $report->isrc,
@@ -88,6 +92,17 @@ final readonly class Play
         }
 
         return clone($this, $changes);
+    }
+
+    /**
+     * Sets the type by the rules, unless a person corrected the play.
+     */
+    #[NoDiscard]
+    public function sortedBy(TypeRules $rules): self
+    {
+        return $this->correctedAt === null
+            ? clone($this, ['type' => $rules->typeOf($this->reportedType, $this->category, $this->duration)])
+            : $this;
     }
 
     #[NoDiscard]
