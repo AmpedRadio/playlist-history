@@ -1,0 +1,51 @@
+{
+    "name": "ampedradio/playlist-history",
+    "description": "Records what a radio station or stream plays, and keeps a playlist history with what is playing now.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["radio", "playlist", "playlist-history", "now-playing", "song-history", "streaming"],
+    "authors": [
+        {
+            "name": "Bill Condo"
+        }
+    ],
+    "require": {
+        "php": "^8.5",
+        "ampedradio/track-metadata": "^0.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "AmpedRadio\\PlaylistHistory\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "AmpedRadio\\PlaylistHistory\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "format": "pint",
+        "format:check": "pint --test",
+        "analyse": "phpstan analyse",
+        "test": "phpunit",
+        "check": [
+            "@composer validate --strict",
+            "@format:check",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require-dev": {
+        "laravel/pint": "^1.33",
+        "phpstan/phpstan": "^2.4",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.1",
+        "phpunit/phpunit": "^13.5"
+    }
+}
