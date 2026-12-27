@@ -3,3 +3,14 @@
 Notable changes to this project are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Added
+
+- Record what a station plays. The same item reported again extends the last play instead of adding another, also when several processes or sources report it at once.
+- Show what is playing now and the newest songs, and search by date, type, artist or title.
+- Save ads, promos, jingles and talk too, and leave them out of what is shown by default.
+- Tell songs from other items by category, with rules you can change per station, or by a length that is too short for a song. Changed rules can be applied to the whole history.
+- Work out when an item ended, and mark every time that is estimated.
+- Put late reports and history lists in the right place.
+- Correct, hide and restore plays by hand. What the source sent is always kept.
+- Keep the history in SQLite, MySQL, MariaDB or PostgreSQL, or in a storage of your own.

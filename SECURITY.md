@@ -9,3 +9,9 @@ Use **Report a vulnerability** on this repository's Security tab. Only the maint
 ## Supported versions
 
 Only the newest release gets security fixes.
+
+## Using it safely
+
+- Names come from outside sources. Escape them before you show them on a page.
+- Original messages can hold more than the song, such as sponsor names. Do not show `payload` to visitors.
+- This package does not check who sends a report. Do that before you call `record()`.
