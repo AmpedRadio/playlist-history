@@ -11,7 +11,14 @@
     ],
     "require": {
         "php": "^8.5",
-        "ampedradio/track-metadata": "^0.2"
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "ampedradio/track-metadata": "^0.2",
+        "psr/clock": "^1.0",
+        "symfony/polyfill-intl-normalizer": "^1.30"
+    },
+    "suggest": {
+        "phpunit/phpunit": "To check your own storage with PlayStorageTestCase"
     },
     "autoload": {
         "psr-4": {
