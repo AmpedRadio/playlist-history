@@ -43,7 +43,7 @@ StreamTitle='Santana - Smooth';StreamUrl='&artist=Santana&title=Smooth&album=Sup
 
 | Field | Used as | Notes |
 |---|---|---|
-| `StreamTitle` | `artist` and `title` | Split at " - " or by your [title format](../../README.md#titles-with-something-extra). Ignored when it has no letters or numbers |
+| `StreamTitle` | `artist` and `title` | Split at " - " or by your [title format](../titles-and-types.md#titles-with-something-extra). Ignored when it has no letters or numbers |
 | `StreamUrl` | `artist`, `title`, `album`, `duration` | Only when it has these inside. Mostly it is empty or a web address |
 | `adw_ad` | `type` | An ad when it is `true` |
 

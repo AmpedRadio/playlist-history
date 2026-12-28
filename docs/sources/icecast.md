@@ -45,7 +45,7 @@ Shortened to what matters here. `source` is a list, or a single object when ther
 | Field | Used as | Notes |
 |---|---|---|
 | `listenurl`, or `mount` | To find the stream | Only the mount point is compared |
-| `title` | `artist` and `title` | Usually one text, split at " - " or by your [title format](../../README.md#titles-with-something-extra). `display-title` is used when it is missing |
+| `title` | `artist` and `title` | Usually one text, split at " - " or by your [title format](../titles-and-types.md#titles-with-something-extra). `display-title` is used when it is missing |
 | `artist` | `artist` | Mostly for Ogg streams |
 
 Not read: `metadata_updated`, which only some versions have, and `playlist`, which has no times.

@@ -21,7 +21,7 @@ Each page says how plays arrive, what the messages look like, which fields are r
 | [Web requests](sources/web-request.md), for RadioBOSS, RadioDJ, mAirList, PlayIt Live and others | `web`, or the one you choose | Sent to you | If the program sends it | Usually | Usually | No |
 | [Zetta](sources/zetta.md) | `zetta` | Sent to you | Yes | Yes | Yes | Items in the same message |
 
-The name is what `$play->source` has, and what goes in `sourceRanking`. In the examples, `$receiver` is a [`PlayReceiver`](../README.md#receiving-plays).
+The name is what `$play->source` has, and what goes in `sourceRanking`. In the examples, `$receiver` is a [`PlayReceiver`](recording-plays.md#from-a-service).
 
 ## Adding a source
 
