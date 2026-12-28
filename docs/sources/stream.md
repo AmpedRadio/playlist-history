@@ -53,7 +53,8 @@ The `payload` only has these fields. Others can hold codes for a single listener
 - Some services play an ad first to everyone who starts to listen. You then get the ad, or nothing, instead of the song that others hear.
 - Everything the stream shows is saved, such as slogans and the name of the station, and shown until you add it to the `titles` of `TypeRules`.
 - Some streams have their own order, such as `Smooth~Santana~~1999`. Use a title format such as `{title}~{artist}~{anything}`.
-- This does not work with playlists (`.m3u`, `.pls`), HLS (`.m3u8`), most Ogg streams, or SHOUTcast 1 servers that answer with `ICY 200 OK`. Use the address inside the playlist.
+- For HLS (`.m3u8`), use the [HLS source](hls.md).
+- This does not work with playlists (`.m3u`, `.pls`), most Ogg streams, or SHOUTcast 1 servers that answer with `ICY 200 OK`. Use the address inside the playlist.
 
 ## Official documentation
 

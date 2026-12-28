@@ -20,6 +20,7 @@ Notable changes to this project are documented here, following [Keep a Changelog
 - Show times and search by day in the station's own time zone.
 - Export the history to a CSV file for spreadsheets, with the columns you choose.
 - Leave songs that were skipped after a few seconds out of lists and files.
+- Read the names inside HLS streams: in the playlist, in its date ranges, or in the sound.
 - Put late reports and history lists in the right place.
 - Correct, hide and restore plays by hand. What the source sent is always kept.
 - Keep the history in SQLite, MySQL, MariaDB or PostgreSQL, or in a storage of your own.
