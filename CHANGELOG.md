@@ -2,6 +2,17 @@
 
 Notable changes to this project are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The website guide now has three small classes for your own app, instead of a separate example site.
+- The README is shorter. Its details have their own pages in `docs`.
+
+### Removed
+
+- The example site in `examples/website`.
+
 ## [0.3.1] - 2026-12-28
 
 ### Added

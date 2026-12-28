@@ -1,97 +1,135 @@
 # Put it on your website
 
-This guide puts what is playing now, and the songs of each day, on a station's website. It uses the working example in [examples/website](../examples/website), which needs no framework.
+Three small classes for your own app: one saves what your station plays, one gives the current song, and one gives the songs of a day. Your framework does the rest, such as routes, scheduled tasks and templates.
 
-You need PHP 8.5+ on the web server, [Composer](https://getcomposer.org/), and a way to run a command every minute, such as cron.
+## Set up
 
-## 1. Copy the example
-
-```bash
-mkdir my-station && cd my-station
-composer require ampedradio/playlist-history ampedradio/song-library
-cp -R vendor/ampedradio/playlist-history/examples/website/. .
-```
-
-| File | What it does |
-|---|---|
-| `Station.php` | The settings of your station |
-| `install.php` | Creates the database, once |
-| `collect.php` | Asks what is playing, and saves it |
-| `look-up.php` | Finds albums, artwork and links |
-| `public/now-playing.php` | Gives the current song to web pages, as JSON |
-| `public/now-playing.js` | Shows the current song on a page, and keeps it up to date |
-| `public/index.php` | A page with the current song, and the songs of each day |
-
-## 2. Try it
-
-It works right away, with a public station at laut.fm:
-
-```bash
-php install.php
-php collect.php --once
-php look-up.php
-php -S localhost:8000 -t public
-```
-
-Open http://localhost:8000. You should see the current song and the last few before it. Finding the artwork can take a minute, and not every song has it.
-
-## 3. Use your own station
-
-Change these in `Station.php`:
-
-- `ID`, `NAME` and `TIME_ZONE`.
-- `USER_AGENT`, with the name of your website and a way to reach you.
-- `source()`, with where your station's songs come from. [Sources](README.md) has a page for each one. When you only have a stream, use the [stream source](sources/stream.md), and ask less often.
-
-Then delete the `data` folder and run `php install.php` again, so that you start with an empty history.
-
-To use MySQL, MariaDB or PostgreSQL, change the `PDO` line too. `data` is then only used for lock files.
-
-**When your software sends its songs to you**, as Rivendell, RadioBOSS and Zetta do, you do not need `source()` or `collect.php`. Add a page that receives them, as in [Web requests](sources/web-request.md) or [Zetta](sources/zetta.md), with `new PlayReceiver(new Station()->history)` as the `$receiver`.
-
-## 4. Keep it running
-
-Add two lines with `crontab -e`:
-
-```
-* * * * * php /path/to/my-station/collect.php >> /path/to/my-station/data/collect.log 2>&1
-* * * * * php /path/to/my-station/look-up.php >> /path/to/my-station/data/look-up.log 2>&1
-```
-
-`collect.php` asks every 15 seconds until the minute is over. If one is still busy, the next one stops right away, so they never pile up.
-
-Songs are only saved while this runs. Some sources can fill in what was missed, and [the table](README.md) says which.
-
-## 5. Put it online
-
-- **Only `public` may be reachable from the web.** Point your web server or hosting panel to that folder. The database and settings are next to it.
-- With SQLite, the web server and cron both need to write to `data`. It is easiest when both run as the same user.
-
-To show the current song on a page that you already have, add this to it, with the address of your own copy:
-
-```html
-<div data-now-playing aria-live="polite"></div>
-<script src="/station/now-playing.js" defer></script>
-```
-
-The page has to be on the same domain. For another one, let it in at the top of `now-playing.php`:
+Create the [tables](storage.md#tables) in a migration, and build the history once, where your app sets up its services:
 
 ```php
-header('Access-Control-Allow-Origin: https://www.example.com');
+use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
+use AmpedRadio\PlaylistHistory\Storage\SqlPlayStorage;
+
+$history = new PlaylistHistory(
+    new SqlPlayStorage($pdo),
+    new HistoryConfig(timeZone: new DateTimeZone('America/Chicago')),
+);
 ```
+
+## 1. Collect the plays
+
+```php
+use AmpedRadio\PlaylistHistory\Receiver\PlayReceiver;
+use AmpedRadio\PlaylistHistory\Receiver\SourceInterface;
+
+final readonly class CollectPlays
+{
+    public function __construct(
+        private PlayReceiver $receiver,
+        private SourceInterface $source,
+        private string $station,
+    ) {}
+
+    public function run(): void
+    {
+        $this->receiver->poll($this->station, $this->source);
+    }
+}
+```
+
+Give it the [source](README.md) that your station uses:
+
+```php
+use AmpedRadio\PlaylistHistory\Receiver\PlayReceiver;
+use AmpedRadio\PlaylistHistory\Source\RadioCoSource;
+
+$collectPlays = new CollectPlays(new PlayReceiver($history), new RadioCoSource('s7ee52dd88'), 'wxyz');
+$collectPlays->run();
+```
+
+Run it from a scheduled task, about every 15 seconds. Once a minute works too, but new songs then show up later. When the service cannot be reached, it throws a `SourceUnavailableException`, and the next run tries again.
+
+Does your software send its songs to you, as Rivendell and RadioBOSS do? Then use [a page that receives them](sources/web-request.md) instead.
+
+## 2. Show the current song
+
+```php
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
+
+final readonly class NowPlaying
+{
+    public function __construct(
+        private PlaylistHistory $history,
+        private string $station,
+    ) {}
+
+    /**
+     * @return array{artist: string|null, title: string, artwork: string|null}|null Null when no song is playing.
+     */
+    public function song(): ?array
+    {
+        $play = $this->history->nowPlaying($this->station);
+
+        if ($play === null) {
+            return null;
+        }
+
+        [$details] = $this->history->details([$play]);
+
+        return [
+            'artist' => $details->artist,
+            'title' => $details->title,
+            'artwork' => array_first($details->artwork)?->url,
+        ];
+    }
+}
+```
+
+Return this as JSON from a route, and let your page ask for it every 15 seconds.
+
+## 3. Show the songs of a day
+
+```php
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
+use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
+
+final readonly class SongHistory
+{
+    public function __construct(
+        private PlaylistHistory $history,
+        private string $station,
+    ) {}
+
+    /**
+     * @param string $date On the station's own clock, such as "2026-12-27".
+     *
+     * @return list<array{time: string, artist: string|null, title: string}> The newest first.
+     */
+    public function on(string $date): array
+    {
+        $local = $this->history->localTime($this->station);
+        $day = $local->day($date);
+        $page = $this->history->search(new PlayQuery($this->station, from: $day->from, until: $day->until, limit: 500));
+        $songs = [];
+
+        foreach ($this->history->details($page->plays) as $details) {
+            $songs[] = [
+                'time' => $local->of($details->play->startedAt)->format('g:i A'),
+                'artist' => $details->artist,
+                'title' => $details->title,
+            ];
+        }
+
+        return $songs;
+    }
+}
+```
+
+Pass the list to your template. A date that does not exist throws an `InvalidArgumentException`, so answer that with a 404.
 
 ## Before you go live
 
-- **Artwork and song details have terms.** Apple only allows its artwork near a badge that links to its store, and MusicBrainz asks commercial stations for a paid plan. [Choosing services](https://github.com/AmpedRadio/track-metadata/blob/master/docs/choosing-services.md) explains them, and how to leave a service out. The example shows plain links, not badges.
-- **Names come from outside.** The example escapes all of them. Do the same when you change the pages.
-- **Ads and slogans may show up as songs** when the source does not tell them apart. [Songs, ads, jingles and talk](../README.md#songs-ads-jingles-and-talk) shows how to hide them.
-
-## When something is wrong
-
-| What you see | What to do |
-|---|---|
-| "no such table" or "unable to open database file" | Run `php install.php` |
-| "table playlist_plays already exists" | It is already installed, so there is nothing to do |
-| No songs | Run `php collect.php --once`, and read `data/collect.log` |
-| The songs are right, but the times are not | Check `TIME_ZONE` |
-| Songs have no artwork | Run `php look-up.php`. Songs that were not found are tried again after a day |
+- **Escape the names** in your templates and scripts, because they come from outside.
+- **For artwork**, add [Song Library](albums-and-artwork.md). Until then, `artwork` is null. Read the [terms of each service](https://github.com/AmpedRadio/track-metadata/blob/master/docs/choosing-services.md#terms-to-know) before you show it.
+- **To hide ads and slogans** that look like songs, add [rules for them](titles-and-types.md#songs-ads-jingles-and-talk).
