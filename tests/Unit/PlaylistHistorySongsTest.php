@@ -12,6 +12,7 @@ use AmpedRadio\PlaylistHistory\Play\PlayDetails;
 use AmpedRadio\PlaylistHistory\Play\PlayReport;
 use AmpedRadio\PlaylistHistory\PlaylistHistory;
 use AmpedRadio\PlaylistHistory\Storage\MemoryPlayStorage;
+use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
 use AmpedRadio\PlaylistHistory\Storage\SqlPlayStorage;
 use AmpedRadio\PlaylistHistory\Tests\FakeClock;
 use AmpedRadio\PlaylistHistory\Tests\FakeFinder;
@@ -90,6 +91,45 @@ final class PlaylistHistorySongsTest extends TestCase
 
         self::assertSame(['Santana', 'Smooth', null, []], $this->shown($play));
         self::assertSame('Santanna', $this->storage->find($play->id)?->artist);
+    }
+
+    #[Test]
+    public function it_searches_by_the_names_in_the_library_too(): void
+    {
+        $wrong = $this->play('12:00:00', 'Santanna - Smoth');
+        $right = $this->play('12:10:00', 'Santana - Smooth');
+        $this->play('12:20:00', 'Prince - Kiss');
+        $byHand = $this->history->correct($this->play('12:30:00', 'Santanna - Smoth')->id, album: 'Live');
+        $this->library->correct($wrong->songId ?? '', artist: 'Santana', title: 'Smooth');
+        $found = fn(string $text): array => array_column($this->history->search(new PlayQuery('wxyz', text: $text))->plays, 'id');
+
+        self::assertSame([$right->id, $wrong->id], $found('santana smooth'));
+        self::assertSame([$byHand->id, $wrong->id], $found('santanna'));
+        self::assertSame([], $found('missing'));
+        self::assertCount(4, $found(''));
+    }
+
+    #[Test]
+    public function it_finds_the_plays_of_a_song_that_was_merged(): void
+    {
+        $duplicate = $this->play('12:00:00', 'Santanna - Smoth');
+        $song = $this->play('12:10:00', 'Santana - Smooth');
+        $this->library->merge($duplicate->songId ?? '', $song->songId ?? '');
+
+        self::assertSame([$song->id, $duplicate->id], array_column($this->history->search(new PlayQuery('wxyz', text: 'smooth'))->plays, 'id'));
+        self::assertSame($duplicate->songId, $this->storage->find($duplicate->id)?->songId);
+    }
+
+    #[Test]
+    public function it_says_so_when_the_library_cannot_be_searched(): void
+    {
+        $library = new SongLibrary(new SqlSongStorage(new PDO('sqlite::memory:')), $this->finder, clock: $this->clock);
+        $history = new PlaylistHistory($this->storage, clock: $this->clock, songs: $library);
+
+        self::assertSame([], $history->search(new PlayQuery('wxyz'))->plays);
+        $this->expectException(StorageException::class);
+
+        $history->search(new PlayQuery('wxyz', text: 'santana'));
     }
 
     #[Test]

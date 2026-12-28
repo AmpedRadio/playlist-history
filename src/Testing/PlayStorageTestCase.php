@@ -161,6 +161,22 @@ abstract class PlayStorageTestCase extends TestCase
     }
 
     #[Test]
+    public function it_also_finds_a_text_by_the_song(): void
+    {
+        $this->storage->save($this->play('names', '12:00:00', artist: 'Santana', title: 'Smooth'));
+        $this->storage->save($this->play('song', '12:01:00', artist: 'Santanna', title: 'Smoth')->withSong('1'));
+        $this->storage->save($this->play('corrected', '12:02:00', artist: 'Santanna', title: 'Smoth')->withCorrection($this->time('13:00:00'), null, 'Smoooth', null, null, null)->withSong('1'));
+        $this->storage->save($this->play('hidden', '12:03:00', artist: 'Santanna', title: 'Smoth')->withSong('1')->withHiddenAt($this->time('13:00:00')));
+        $this->storage->save($this->play('another', '12:04:00', artist: 'Prince', title: 'Kiss')->withSong('3'));
+
+        self::assertSame(['names'], $this->found(new PlayQuery('wxyz', text: 'santana smooth')));
+        self::assertSame(['song', 'names'], $this->found(new PlayQuery('wxyz', text: 'santana smooth')->withSongIds(['2', '1'])));
+        self::assertSame(['song'], $this->found(new PlayQuery('wxyz', from: $this->time('12:00:30'), text: 'santana smooth')->withSongIds(['1'])));
+        self::assertSame([], $this->found(new PlayQuery('other', text: 'santana smooth')->withSongIds(['1'])));
+        self::assertCount(4, $this->found(new PlayQuery('wxyz')->withSongIds(['1'])));
+    }
+
+    #[Test]
     public function it_leaves_out_what_was_over_too_soon(): void
     {
         $this->storage->save($this->play('short', '12:00:00')->endingAt($this->time('12:00:09.999'), isEstimated: true));

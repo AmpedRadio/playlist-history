@@ -28,10 +28,13 @@ final readonly class PlayQuery
 
     public string $text;
 
+    /** @var list<string> The IDs of songs that have the text in their names in the song library. */
+    public array $songIds;
+
     /**
      * @param DateTimeImmutable|null $from Plays that started at this time or later.
      * @param DateTimeImmutable|null $until Plays that started before this time.
-     * @param string $text Words that must all be in the artist or title. Case and accents make no difference. Only the first eight are used.
+     * @param string $text Words that must all be in the artist or title, as they were played or as the song library has them. Case and accents make no difference. Only the first eight are used.
      * @param list<ItemType> $types
      * @param int $limit From 1 to 500.
      * @param string|null $olderThan The ID of the last play on the previous page.
@@ -60,6 +63,7 @@ final readonly class PlayQuery
 
         StationId::check($station);
         $this->text = CleanText::from($text) ?? '';
+        $this->songIds = [];
         $this->from = $from === null ? null : UtcTime::toSearch($from);
         $this->until = $until === null ? null : UtcTime::toSearch($until);
     }
@@ -74,6 +78,19 @@ final readonly class PlayQuery
         $words = array_filter(explode(' ', PlainText::from($this->text)), static fn(string $word): bool => $word !== '');
 
         return array_slice(array_values(array_unique($words)), 0, self::MOST_WORDS);
+    }
+
+    /**
+     * Also finds the plays of these songs, when their own names do not have the text. PlaylistHistory fills this in.
+     *
+     * Plays that were corrected by hand are left out, because those are shown with their own names.
+     *
+     * @param list<string> $ids
+     */
+    #[NoDiscard]
+    public function withSongIds(array $ids): self
+    {
+        return clone($this, ['songIds' => $ids]);
     }
 
     #[NoDiscard]

@@ -213,11 +213,18 @@ final readonly class PlaylistHistory
     }
 
     /**
+     * With a song library, a text also finds plays by the names that the library has for their song, such as those
+     * that were corrected there. That works for up to 500 songs with the same words, the newest first.
+     *
      * @throws InvalidArgumentException when `olderThan` is not a play of this station
      * @throws StorageException
      */
     public function search(PlayQuery $query): PlayPage
     {
+        if ($this->songs !== null && $query->words() !== []) {
+            $query = $query->withSongIds($this->songIds($this->songs, $query->text));
+        }
+
         return $this->storage->search($query->minimumPlayTime === null ? $query->withMinimumPlayTime($this->config->minimumPlayTime) : $query);
     }
 
@@ -443,6 +450,18 @@ final readonly class PlaylistHistory
     {
         try {
             return $this->songs?->find($id);
+        } catch (SongLibraryExceptionInterface $exception) {
+            throw $this->libraryFailure($exception);
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function songIds(SongLibrary $songs, string $text): array
+    {
+        try {
+            return $songs->searchIds($text);
         } catch (SongLibraryExceptionInterface $exception) {
             throw $this->libraryFailure($exception);
         }

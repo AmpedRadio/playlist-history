@@ -226,7 +226,7 @@ Recording never waits for a lookup. A new song is shown with the names from the 
 - To fix a single play, use `$history->correct($play->id, ...)`. Its own names are then always shown.
 - To link plays from before you had a library, call `$history->linkSongs('wxyz')` once.
 
-`search()` looks for the names in the play, not for those in the library.
+`search()` finds a play by its own names and by those in the library, so a song that you correct there is found under its new name right away. When more than 500 songs have the same words, the newest 500 are found that way.
 
 ### Searching
 

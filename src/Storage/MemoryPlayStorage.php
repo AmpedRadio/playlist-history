@@ -91,7 +91,8 @@ final class MemoryPlayStorage implements PlayStorageInterface
             && ($query->from === null || $play->startedAt >= $query->from)
             && ($query->until === null || $play->startedAt < $query->until)
             && ($last === null || [$play->startedAt, $play->id] < [$last->startedAt, $last->id])
-            && array_all($words, static fn(string $word): bool => str_contains(PlainText::from("{$play->artist} {$play->title}"), $word)));
+            && (array_all($words, static fn(string $word): bool => str_contains(PlainText::from("{$play->artist} {$play->title}"), $word))
+                || ($play->correctedAt === null && in_array($play->songId, $query->songIds, true))));
 
         return PlayPage::from($plays, $query->limit);
     }
