@@ -94,6 +94,20 @@ final readonly class Play
         return clone($this, $changes);
     }
 
+    #[NoDiscard]
+    public function withSong(?string $songId): self
+    {
+        return clone($this, ['songId' => $songId]);
+    }
+
+    /**
+     * Whether a song library can recognize it. Most sources do not say what kind of item it is, so unknown ones count too.
+     */
+    public function canBeSong(): bool
+    {
+        return $this->artist !== null && in_array($this->type, [ItemType::Song, ItemType::Unknown], true);
+    }
+
     /**
      * Sets the type by the rules, unless a person corrected the play.
      */

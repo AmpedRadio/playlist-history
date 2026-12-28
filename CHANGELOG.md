@@ -11,6 +11,7 @@ Notable changes to this project are documented here, following [Keep a Changelog
 - Save ads, promos, jingles and talk too, and leave them out of what is shown by default.
 - Tell songs from other items by title or category, with rules you can change per station, or by a length that is too short for a song. Changed rules can be applied to the whole history.
 - Receive plays from Zetta and AzuraCast, which send them, and from Radio.co, Icecast, SHOUTcast and AzuraCast by asking. Each has a page about its messages. Items that were missed are added when the source has a history.
+- Link every play to its song in [Song Library](https://github.com/AmpedRadio/song-library), when you use it, and show the album, artwork and links it found. A song that is corrected there is right in the whole history.
 - Work out when an item ended, and mark every time that is estimated.
 - Put late reports and history lists in the right place.
 - Correct, hide and restore plays by hand. What the source sent is always kept.

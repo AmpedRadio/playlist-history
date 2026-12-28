@@ -10,7 +10,7 @@ namespace AmpedRadio\PlaylistHistory\Play;
 final readonly class RecordedPlay
 {
     /**
-     * @param bool $isNew Look up missing details only when this is true, so that it happens once per play.
+     * @param bool $isNew False when the report was about a play that was already there.
      */
     public function __construct(
         public Play $play,

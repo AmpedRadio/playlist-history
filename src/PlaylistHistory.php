@@ -9,6 +9,7 @@ use AmpedRadio\PlaylistHistory\Exception\PlayNotFoundException;
 use AmpedRadio\PlaylistHistory\Exception\StorageException;
 use AmpedRadio\PlaylistHistory\Play\ItemType;
 use AmpedRadio\PlaylistHistory\Play\Play;
+use AmpedRadio\PlaylistHistory\Play\PlayDetails;
 use AmpedRadio\PlaylistHistory\Play\PlayMatcher;
 use AmpedRadio\PlaylistHistory\Play\PlayReport;
 use AmpedRadio\PlaylistHistory\Play\RecordedPlay;
@@ -17,6 +18,10 @@ use AmpedRadio\PlaylistHistory\Play\UtcTime;
 use AmpedRadio\PlaylistHistory\Storage\PlayPage;
 use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
 use AmpedRadio\PlaylistHistory\Storage\PlayStorageInterface;
+use AmpedRadio\SongLibrary\Exception\SongLibraryExceptionInterface;
+use AmpedRadio\SongLibrary\Song\Song;
+use AmpedRadio\SongLibrary\Song\SongReport;
+use AmpedRadio\SongLibrary\SongLibrary;
 use Closure;
 use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
@@ -31,15 +36,21 @@ use Psr\Clock\ClockInterface;
  *     $history->nowPlaying('wxyz');
  *
  * Report the same item as often as you like. It only becomes a new play when it really is one.
+ *
+ * With a song library, every play is linked to its song, and `details()` fills in the album, artwork and links.
  */
 final readonly class PlaylistHistory
 {
     private PlayMatcher $matcher;
 
+    /**
+     * @param SongLibrary|null $songs From the ampedradio/song-library package, to know more about each song.
+     */
     public function __construct(
         private PlayStorageInterface $storage,
         private HistoryConfig $config = new HistoryConfig(),
         private ClockInterface $clock = new SystemClock(),
+        private ?SongLibrary $songs = null,
     ) {
         $this->matcher = new PlayMatcher($config);
     }
@@ -49,11 +60,13 @@ final readonly class PlaylistHistory
      *
      * Reports may arrive late or out of order, as long as they say when the item started.
      *
+     * The play is saved before the song library is used. If that fails, the next report or `linkSongs()` tries again.
+     *
      * @throws StorageException
      */
     public function record(PlayReport $report): RecordedPlay
     {
-        return $this->storage->lock($report->station, function () use ($report): RecordedPlay {
+        $recorded = $this->storage->lock($report->station, function () use ($report): RecordedPlay {
             $now = $this->now();
             // A start in the future is a wrong clock or time zone.
             $startedAt = $report->startedAt !== null && $report->startedAt <= UtcTime::add($now, $this->config->startTolerance) ? $report->startedAt : null;
@@ -65,6 +78,8 @@ final readonly class PlaylistHistory
                 ? new RecordedPlay($this->add($report, $startedAt, $now, $previous, $next), isNew: true)
                 : new RecordedPlay($this->extend($known, $report, $startedAt, $now, $previous, $next), isNew: false);
         });
+
+        return $recorded->play->songId === null ? new RecordedPlay($this->link($recorded->play), $recorded->isNew) : $recorded;
     }
 
     /**
@@ -130,9 +145,64 @@ final readonly class PlaylistHistory
     }
 
     /**
-     * Corrects a play by hand. Sources can no longer change its details afterwards.
+     * The best that is known about each play, ready to show.
      *
-     * Leave out what should stay the same. Empty text removes a value, except for the title.
+     * Names come from the song library once it has found the song, so a song that is corrected there is right in the
+     * whole history. A play that was corrected by hand keeps its own names. Without a library, you get the play's details.
+     *
+     * @param list<Play> $plays
+     *
+     * @return list<PlayDetails> In the same order.
+     *
+     * @throws StorageException
+     */
+    public function details(array $plays): array
+    {
+        $songs = [];
+
+        foreach ($plays as $play) {
+            if ($play->songId !== null && ! array_key_exists($play->songId, $songs)) {
+                $songs[$play->songId] = $this->song($play->songId);
+            }
+        }
+
+        return array_map(static fn(Play $play): PlayDetails => new PlayDetails($play, $songs[$play->songId ?? ''] ?? null), $plays);
+    }
+
+    /**
+     * Links plays that have no song yet, such as those from before you had a song library.
+     *
+     * @param DateTimeImmutable|null $from Only plays that started at this time or later.
+     *
+     * @return int How many were linked.
+     *
+     * @throws StorageException
+     */
+    public function linkSongs(string $station, ?DateTimeImmutable $from = null): int
+    {
+        $linked = 0;
+        $olderThan = null;
+
+        do {
+            $page = $this->search(new PlayQuery($station, from: $from, includeHidden: true, limit: 500, olderThan: $olderThan));
+
+            foreach ($page->plays as $play) {
+                if ($play->songId === null && $this->link($play)->songId !== null) {
+                    $linked++;
+                }
+            }
+
+            $olderThan = $page->next;
+        } while ($olderThan !== null);
+
+        return $linked;
+    }
+
+    /**
+     * Corrects one play by hand. Sources can no longer change its details afterwards.
+     *
+     * Leave out what should stay the same. Empty text removes a value, except for the title. To correct a song
+     * everywhere it was played, correct it in the song library instead.
      *
      * @throws PlayNotFoundException
      * @throws StorageException
@@ -145,7 +215,14 @@ final readonly class PlaylistHistory
         ?string $label = null,
         ?ItemType $type = null,
     ): Play {
-        return $this->change($id, fn(Play $play): Play => $play->correctedAt($this->now(), $artist, $title, $album, $label, $type));
+        $play = $this->change($id, function (Play $play) use ($artist, $title, $album, $label, $type): Play {
+            $corrected = $play->correctedAt($this->now(), $artist, $title, $album, $label, $type);
+            $isSameSong = $corrected->canBeSong() && [$corrected->artist, $corrected->title] === [$play->artist, $play->title];
+
+            return $isSameSong || $this->songs === null ? $corrected : $corrected->withSong(null);
+        });
+
+        return $play->songId === null ? $this->link($play) : $play;
     }
 
     /**
@@ -239,6 +316,45 @@ final readonly class PlaylistHistory
     public function cleanUp(): int
     {
         return $this->storage->forgetPayloads($this->now()->modify("-{$this->config->payloadDays} days"));
+    }
+
+    /**
+     * Finds the play's song in the library, or adds it there. This never uses the network.
+     *
+     * It happens outside of the lock, so that the library does not hold up other reports.
+     */
+    private function link(Play $play): Play
+    {
+        if ($this->songs === null || $play->artist === null || ! $play->canBeSong()) {
+            return $play;
+        }
+
+        try {
+            $song = $this->songs->remember(new SongReport($play->artist, $play->title, $play->album, $play->label, $play->isrc, $play->duration));
+        } catch (SongLibraryExceptionInterface $exception) {
+            throw $this->libraryFailure($exception);
+        }
+
+        return $this->change($play->id, static function (Play $current) use ($play, $song): Play {
+            // A person may have corrected it in the meantime.
+            $isUnchanged = [$current->artist, $current->title, $current->type] === [$play->artist, $play->title, $play->type];
+
+            return $isUnchanged ? $current->withSong($song->id) : $current;
+        });
+    }
+
+    private function song(string $id): ?Song
+    {
+        try {
+            return $this->songs?->find($id);
+        } catch (SongLibraryExceptionInterface $exception) {
+            throw $this->libraryFailure($exception);
+        }
+    }
+
+    private function libraryFailure(SongLibraryExceptionInterface $exception): StorageException
+    {
+        return new StorageException("The song library could not do this: {$exception->getMessage()}", previous: $exception);
     }
 
     private function known(PlayReport $report, ?DateTimeImmutable $startedAt, DateTimeImmutable $now, ?Play $previous, ?Play $next): ?Play

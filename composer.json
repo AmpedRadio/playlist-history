@@ -23,7 +23,11 @@
         "psr/http-message": "^1.1 || ^2.0",
         "symfony/polyfill-intl-normalizer": "^1.30"
     },
+    "conflict": {
+        "ampedradio/song-library": "<0.1.0 || >=0.2.0"
+    },
     "suggest": {
+        "ampedradio/song-library": "To fill in albums, artwork and links, and look each song up once",
         "phpunit/phpunit": "To check your own storage with PlayStorageTestCase"
     },
     "autoload": {
@@ -54,6 +58,7 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "require-dev": {
+        "ampedradio/song-library": "^0.1.0",
         "laravel/pint": "^1.33",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-deprecation-rules": "^2.0",

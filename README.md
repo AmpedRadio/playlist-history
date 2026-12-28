@@ -5,9 +5,9 @@ Records what a radio station or stream plays, and keeps a playlist history with 
 
 > Early development: there is no release yet, and settings and class names can still change.
 
-It understands [AzuraCast, Icecast, Radio.co, SHOUTcast and Zetta](docs/README.md), and records plays you pass to it from anywhere else. More sources, a song library and exports are planned.
+It understands [AzuraCast, Icecast, Radio.co, SHOUTcast and Zetta](docs/README.md), and records plays you pass to it from anywhere else. More sources and exports are planned.
 
-Many sources only send text such as "Artist - Title". [Track Metadata](https://github.com/AmpedRadio/track-metadata) splits and cleans it, and will later fill in what is missing, such as the album, artwork and links. The original text is always kept.
+Many sources only send text such as "Artist - Title". [Track Metadata](https://github.com/AmpedRadio/track-metadata) splits and cleans it, and [Song Library](#albums-artwork-and-links) can fill in what is missing. The original text is always kept.
 
 ## Requirements
 
@@ -110,6 +110,44 @@ Use `stationTypeRules` when stations need different rules. To find categories wi
 $history->categories('wxyz', from: $lastMonth); // Each category, how often it was used, and its type
 $history->applyTypeRules('wxyz');               // Corrected plays stay as they are
 ```
+
+### Albums, artwork and links
+
+[Song Library](https://github.com/AmpedRadio/song-library) looks every song up once, and remembers it for all of your stations. It is optional:
+
+```bash
+composer require ampedradio/song-library
+```
+
+```php
+use AmpedRadio\SongLibrary\Lookup\TrackMetadataFinder;
+use AmpedRadio\SongLibrary\SongLibrary;
+use AmpedRadio\SongLibrary\Storage\SqlSongStorage;
+use AmpedRadio\TrackMetadata\TrackProfiler;
+
+$library = new SongLibrary(new SqlSongStorage($pdo), new TrackMetadataFinder(new TrackProfiler()));
+$history = new PlaylistHistory($storage, songs: $library);
+
+// In the background, such as every minute
+$library->lookUpDue();
+
+foreach ($history->details($history->recent('wxyz')) as $details) {
+    $details->artist;
+    $details->title;
+    $details->album;
+    $details->artwork;
+    $details->links;
+    $details->play->startedAt;
+}
+```
+
+Recording never waits for a lookup. A new song is shown with the names from the source, and the rest appears once it is found. Songs that were played before are complete right away.
+
+- To fix a song everywhere, use `$library->correct($play->songId, ...)`.
+- To fix a single play, use `$history->correct($play->id, ...)`. Its own names are then always shown.
+- To link plays from before you had a library, call `$history->linkSongs('wxyz')` once.
+
+`search()` looks for the names in the play, not for those in the library.
 
 ### Searching
 
