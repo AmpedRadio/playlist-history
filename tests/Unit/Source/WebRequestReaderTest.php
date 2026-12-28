@@ -76,6 +76,16 @@ final class WebRequestReaderTest extends TestCase
     }
 
     #[Test]
+    public function it_reads_what_rivendell_sends(): void
+    {
+        $reader = new WebRequestReader('rivendell', timeZone: new DateTimeZone('America/Chicago'));
+        $report = $this->report('{"title":"Déjà Vu \\"Live\\" 100% & more","artist":"AC\/DC","album":"","isrc":"","duration":"225","started_at":"2026-12-27 06:00:00","category":"MUSIC","track_id":"10477"}', $reader);
+
+        self::assertSame(['AC/DC', 'Déjà Vu "Live" 100% & more', null], [$report->artist, $report->title, $report->album]);
+        self::assertSame([225.0, 'MUSIC', '10477', '12:00:00'], [$report->duration, $report->category, $report->sourceTrackId, $report->startedAt?->format('H:i:s')]);
+    }
+
+    #[Test]
     public function it_does_not_guess_a_time_zone(): void
     {
         self::assertNull($this->report('title=A&started_at=2026-12-27 06:00:00')->startedAt);

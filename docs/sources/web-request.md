@@ -12,7 +12,7 @@ if (! hash_equals($secretKey, (string) ($_GET['key'] ?? ''))) {
     exit;
 }
 
-$message = $_SERVER['REQUEST_METHOD'] === 'POST' ? (string) file_get_contents('php://input') : $_SERVER['QUERY_STRING'];
+$message = $_SERVER['REQUEST_METHOD'] === 'GET' ? $_SERVER['QUERY_STRING'] : (string) file_get_contents('php://input');
 $receiver->receive(new WebRequestReader('radioboss')->read('wxyz', $message));
 ```
 
@@ -144,6 +144,10 @@ Settings > Publishing, in one of the two GET URLs:
 ```
 https://example.com/plays?key=KEY&artist=<a>&title=<t>&album=<l>&label=<p>&isrc=<i>&duration=<s>
 ```
+
+### Rivendell
+
+See [its own page](rivendell.md), because the simplest way breaks names with accents.
 
 ### ProppFrexx ONAIR
 
