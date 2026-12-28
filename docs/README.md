@@ -8,6 +8,7 @@ Each page says how plays arrive, what the messages look like, which fields are r
 | [Icecast](sources/icecast.md) | You ask | When first seen | No | No | No |
 | [Radio.co](sources/radio-co.md) | You ask | Yes | No | No | Last 20 items |
 | [SHOUTcast](sources/shoutcast.md) | You ask | Yes | No | No | Usually the last 10 or 20 items |
+| [Stream](sources/stream.md), for almost any Icecast or SHOUTcast stream | You listen for a moment | When first seen | Rarely | No | No |
 | [Web requests](sources/web-request.md), for RadioBOSS, RadioDJ, mAirList, PlayIt Live and others | Sent to you | If the program sends it | Usually | Usually | No |
 | [Zetta](sources/zetta.md) | Sent to you | Yes | Yes | Yes | Items in the same message |
 
