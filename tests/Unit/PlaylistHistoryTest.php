@@ -18,6 +18,7 @@ use AmpedRadio\PlaylistHistory\Storage\MemoryPlayStorage;
 use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
 use AmpedRadio\PlaylistHistory\Tests\FakeClock;
 use DateTimeImmutable;
+use DateTimeZone;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -361,6 +362,22 @@ final class PlaylistHistoryTest extends TestCase
 
         $this->history->restore($id);
         self::assertSame(['12:00:00 A - One'], $this->list());
+    }
+
+    #[Test]
+    public function it_searches_a_day_of_the_station(): void
+    {
+        $chicago = new DateTimeZone('America/Chicago');
+        $this->history = new PlaylistHistory($this->storage, new HistoryConfig(timeZone: new DateTimeZone('Europe/Paris'), stationTimeZones: ['wxyz' => $chicago]), $this->clock);
+        $this->report('05:59:59', 'A - Yesterday');
+        $this->report('06:00:00', 'A - Today');
+        $local = $this->history->localTime('wxyz');
+        $day = $local->day('2026-12-27');
+        $plays = $this->history->search(new PlayQuery('wxyz', $day->from, $day->until))->plays;
+
+        self::assertSame(['Today'], array_column($plays, 'title'));
+        self::assertSame('00:00:00', $local->of($plays[0]->startedAt)->format('H:i:s'));
+        self::assertSame('Europe/Paris', $this->history->localTime('other')->timeZone->getName());
     }
 
     #[Test]

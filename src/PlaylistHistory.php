@@ -8,6 +8,7 @@ use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
 use AmpedRadio\PlaylistHistory\Exception\PlayNotFoundException;
 use AmpedRadio\PlaylistHistory\Exception\StorageException;
 use AmpedRadio\PlaylistHistory\Play\ItemType;
+use AmpedRadio\PlaylistHistory\Play\LocalTime;
 use AmpedRadio\PlaylistHistory\Play\Play;
 use AmpedRadio\PlaylistHistory\Play\PlayDetails;
 use AmpedRadio\PlaylistHistory\Play\PlayMatcher;
@@ -169,6 +170,14 @@ final readonly class PlaylistHistory
     public function search(PlayQuery $query): PlayPage
     {
         return $this->storage->search($query);
+    }
+
+    /**
+     * The station's own clock and calendar, to show times and to search by day.
+     */
+    public function localTime(string $station): LocalTime
+    {
+        return new LocalTime($this->config->timeZoneFor($station));
     }
 
     /**

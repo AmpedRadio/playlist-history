@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AmpedRadio\PlaylistHistory\Config;
 
 use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
+use DateTimeZone;
 
 /**
  * All settings in one place. Every setting has a default, so pass only the ones you want to change, by name.
@@ -29,6 +30,8 @@ final readonly class HistoryConfig
      * @param list<string> $sourceRanking The names of your sources, the best first, such as `['rivendell', 'stream']`. A source only fills in details while a better one works, and takes over when that goes silent. Without this, all sources count the same.
      * @param array<list<string>> $stationSourceRankings Another ranking for some stations, by station ID.
      * @param float $backupAfter How many seconds after an item of a better source should have ended the next source may take over. When its end cannot be known, that is `quietAfter` after it was last named.
+     * @param DateTimeZone $timeZone Where your stations are, for `PlaylistHistory::localTime()`. Plays are saved in UTC, so you can change this at any time.
+     * @param array<DateTimeZone> $stationTimeZones Another time zone for some stations, by station ID.
      *
      * @throws InvalidArgumentException when a setting makes no sense
      */
@@ -42,6 +45,8 @@ final readonly class HistoryConfig
         array $sourceRanking = [],
         array $stationSourceRankings = [],
         public float $backupAfter = 120.0,
+        public DateTimeZone $timeZone = new DateTimeZone('UTC'),
+        public array $stationTimeZones = [],
     ) {
         $problem = match (true) {
             ! is_finite($quietAfter) || $quietAfter <= 0.0 => 'quietAfter must be more than 0 seconds',
@@ -66,6 +71,11 @@ final readonly class HistoryConfig
     public function typeRulesFor(string $station): TypeRules
     {
         return $this->stationTypeRules[$station] ?? $this->typeRules;
+    }
+
+    public function timeZoneFor(string $station): DateTimeZone
+    {
+        return $this->stationTimeZones[$station] ?? $this->timeZone;
     }
 
     public function sourceRankingFor(string $station): SourceRanking
