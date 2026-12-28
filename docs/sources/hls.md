@@ -61,7 +61,7 @@ When none of them has a name, the text next to the newest piece is used, such as
 
 | Playlist | Date range | ID3 | Used as | Notes |
 |---|---|---|---|---|
-| `title` | `X-TITLE` | `TIT2`, or `TIT1` without it | `title` | Split at " - " or by your [title format](../../README.md#titles-with-something-extra) when there is no artist |
+| `title` | `X-TITLE` | `TIT2`, or `TIT1` without it | `title` | Split at " - " or by your [title format](../titles-and-types.md#titles-with-something-extra) when there is no artist |
 | `artist` | `X-ARTIST` | `TPE1` | `artist` | |
 | | | `TALB` | `album` | |
 | | | `TPUB` | `label` | |
