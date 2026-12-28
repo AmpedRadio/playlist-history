@@ -5,13 +5,13 @@ Records what a radio station or stream plays, and keeps a playlist history with 
 
 > Early development: there is no release yet, and settings and class names can still change.
 
-It understands [AzuraCast and Radio.co](docs/README.md), and records plays you pass to it from anywhere else. More sources, a song library and exports are planned.
+It understands [AzuraCast, Icecast, Radio.co, SHOUTcast and Zetta](docs/README.md), and records plays you pass to it from anywhere else. More sources, a song library and exports are planned.
 
 Many sources only send text such as "Artist - Title". [Track Metadata](https://github.com/AmpedRadio/track-metadata) splits and cleans it, and will later fill in what is missing, such as the album, artwork and links. The original text is always kept.
 
 ## Requirements
 
-- PHP 8.5+ with the `ctype`, `mbstring` and `pdo` extensions
+- PHP 8.5+ with the `ctype`, `dom`, `mbstring` and `pdo` extensions
 - SQLite, MySQL, MariaDB or PostgreSQL, unless you bring your own storage
 
 ## Usage

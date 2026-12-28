@@ -6,6 +6,7 @@ namespace AmpedRadio\PlaylistHistory\Source;
 
 use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use AmpedRadio\PlaylistHistory\Http\MessageFetcher;
+use AmpedRadio\PlaylistHistory\Http\ServerAddress;
 use AmpedRadio\PlaylistHistory\Receiver\SourceInterface;
 use AmpedRadio\PlaylistHistory\Receiver\StationUpdate;
 use Override;
@@ -29,15 +30,11 @@ final readonly class AzuraCastSource implements SourceInterface
         private MessageFetcher $fetcher = new MessageFetcher(),
         private AzuraCastReader $reader = new AzuraCastReader(),
     ) {
-        if (preg_match('/^https?:\/\/[^\s?#@]+$/iD', $server) !== 1) {
-            throw new InvalidArgumentException('The server must be a web address, such as "https://radio.example.com".');
-        }
-
         if (trim($stationName) === '') {
             throw new InvalidArgumentException('The station name is empty.');
         }
 
-        $this->url = rtrim($server, '/') . '/api/nowplaying/' . rawurlencode($stationName);
+        $this->url = ServerAddress::from($server) . '/api/nowplaying/' . rawurlencode($stationName);
     }
 
     #[Override]

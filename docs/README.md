@@ -5,7 +5,10 @@ Each page says how plays arrive, what the messages look like, which fields are r
 | Source | How plays arrive | Start time | Length | Kind of item | Missed plays |
 |---|---|---|---|---|---|
 | [AzuraCast](sources/azuracast.md) | Sent to you, or you ask | Yes | Yes | The playlist's name | Last few items, in the same message |
+| [Icecast](sources/icecast.md) | You ask | When first seen | No | No | No |
 | [Radio.co](sources/radio-co.md) | You ask | Yes | No | No | Last 20 items |
+| [SHOUTcast](sources/shoutcast.md) | You ask | Yes | No | No | Usually the last 10 or 20 items |
+| [Zetta](sources/zetta.md) | Sent to you | Yes | Yes | Yes | Items in the same message |
 
 ## Adding a source
 

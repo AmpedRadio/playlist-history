@@ -15,4 +15,4 @@ Only the newest release gets security fixes.
 - Names come from outside sources. Escape them before you show them on a page.
 - Original messages can hold more than the song, such as sponsor names. Do not show `payload` to visitors.
 - This package does not check who sends a report. Do that before you call `record()`, or read a message that was sent to you. The page of each source in [docs](docs/README.md) says what it offers for that.
-- Do not let visitors choose the server for `AzuraCastSource`, or they can make your server connect to others inside your network.
+- Do not let visitors choose the server for a source, or they can make your server connect to others inside your network.

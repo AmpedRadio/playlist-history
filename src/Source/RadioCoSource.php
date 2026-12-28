@@ -66,7 +66,7 @@ final readonly class RadioCoSource implements HistorySourceInterface
     private function report(string $station, JsonData $item, ?string $message = null): ?PlayReport
     {
         $title = CleanText::from($item->get('title')->text());
-        $startedAt = JsonMessage::time($item->get('start_time'));
+        $startedAt = IsoTime::parse($item->get('start_time')->text());
 
         // A past item without a time has no place in the history.
         if ($title === null || trim($title, '- ') === '' || ($message === null && $startedAt === null)) {
