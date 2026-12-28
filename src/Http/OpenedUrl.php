@@ -9,6 +9,8 @@ use Uri\Rfc3986\Uri;
 
 /**
  * An answer that may still be coming in, and the address it came from in the end.
+ *
+ * @internal
  */
 final readonly class OpenedUrl
 {

@@ -85,13 +85,13 @@ interface PlayStorageInterface
     public function search(PlayQuery $query): PlayPage;
 
     /**
-     * Counts the categories of all plays, hidden ones too, that started at the given time or later.
+     * Counts the categories of all plays, hidden ones too, or only of those that started at the given time or later.
      *
      * @return array<int> How many plays had each category, by category, most used first. Those without one are left out.
      *
      * @throws StorageException
      */
-    public function countCategories(string $station, DateTimeImmutable $from): array;
+    public function countCategories(string $station, ?DateTimeImmutable $from = null): array;
 
     /**
      * Removes the original messages of plays that started before the given time.

@@ -10,6 +10,8 @@ use JsonException;
 
 /**
  * Reads JSON messages without trusting what is in them.
+ *
+ * @internal
  */
 final readonly class JsonMessage
 {

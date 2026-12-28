@@ -9,6 +9,8 @@ use DateTimeImmutable;
 
 /**
  * Reads times such as "2026-12-28T00:00:03+00:00".
+ *
+ * @internal
  */
 final readonly class IsoTime
 {

@@ -9,6 +9,8 @@ use AmpedRadio\TrackMetadata\Name\TextDecoder;
 
 /**
  * A playlist of an HLS stream. It has either the same sound in several qualities, or the newest pieces of sound.
+ *
+ * @internal
  */
 final readonly class HlsPlaylist
 {

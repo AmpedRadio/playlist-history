@@ -147,6 +147,16 @@ final class CsvExportTest extends TestCase
         new CsvFormat($columns, $separator);
     }
 
+    #[Test]
+    public function it_refuses_a_file_that_is_not_open(): void
+    {
+        $file = $this->file();
+        fclose($file);
+        $this->expectException(InvalidArgumentException::class);
+
+        new CsvExport($this->history)->write('wxyz', '2026-12-27', '2026-12-27', $file);
+    }
+
     private function clock(): ClockInterface
     {
         return new class implements ClockInterface {

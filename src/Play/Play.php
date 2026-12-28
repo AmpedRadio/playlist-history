@@ -12,8 +12,8 @@ use NoDiscard;
 /**
  * One item that was played on a station.
  *
- * `originalArtist` and `originalTitle` are what the source sent, and never change. `artist` and `title` start as
- * the same names split apart, and can be corrected. All times are in UTC. Plays never change by themselves: every
+ * `originalArtist` and `originalTitle` are exactly what the source sent. Only a better source can replace them.
+ * `artist` and `title` start as the same names split apart, and can be corrected. All times are in UTC. Plays never change by themselves: every
  * method returns a new one, which still has to be saved.
  */
 final readonly class Play
@@ -202,7 +202,7 @@ final readonly class Play
      * Null leaves a value as it is, and empty text removes it. The title cannot be removed.
      */
     #[NoDiscard]
-    public function correctedAt(DateTimeImmutable $time, ?string $artist, ?string $title, ?string $album, ?string $label, ?ItemType $type): self
+    public function withCorrection(DateTimeImmutable $time, ?string $artist, ?string $title, ?string $album, ?string $label, ?ItemType $type): self
     {
         $change = static fn(?string $new, ?string $old): ?string => $new === null ? $old : CleanText::from($new);
 
@@ -220,7 +220,7 @@ final readonly class Play
      * @param DateTimeImmutable|null $time Null shows it again.
      */
     #[NoDiscard]
-    public function hiddenAt(?DateTimeImmutable $time): self
+    public function withHiddenAt(?DateTimeImmutable $time): self
     {
         return clone($this, ['hiddenAt' => $time]);
     }

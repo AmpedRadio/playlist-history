@@ -9,6 +9,8 @@ use AmpedRadio\TrackMetadata\Name\TrackNameParser;
 
 /**
  * The artist and title, taken from the text that a source sent.
+ *
+ * @internal
  */
 final readonly class PlayNames
 {

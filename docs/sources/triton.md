@@ -11,6 +11,8 @@ GET https://np.tritondigital.com/public/nowplaying?mountName={mount}&numberToFet
 ```
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\TritonSource;
+
 $receiver->poll('wxyz', new TritonSource('WXYZFMAAC'));
 ```
 

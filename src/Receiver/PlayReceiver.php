@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmpedRadio\PlaylistHistory\Receiver;
 
+use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use AmpedRadio\PlaylistHistory\Exception\SourceUnavailableException;
 use AmpedRadio\PlaylistHistory\Exception\StorageException;
 use AmpedRadio\PlaylistHistory\Exception\UnreadableMessageException;
@@ -64,6 +65,7 @@ final readonly class PlayReceiver
      *
      * @throws SourceUnavailableException
      * @throws UnreadableMessageException
+     * @throws InvalidArgumentException when the station ID cannot be used
      * @throws StorageException
      * @throws UnusableTimeException when the current item is marked as past, and has no usable start
      */

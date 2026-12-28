@@ -127,6 +127,16 @@ final class PlaylistHistorySourcesTest extends TestCase
     }
 
     #[Test]
+    #[TestWith(['12:01:00', false], 'close enough')]
+    #[TestWith(['12:01:01', true], 'too far away')]
+    public function it_only_replaces_what_started_at_about_the_same_time(string $startedAt, bool $isNew): void
+    {
+        $this->report('12:00:00', 'stream', 'Slogan', startedAt: '12:00:00');
+
+        self::assertSame($isNew, $this->report('12:05:00', 'studio', 'A - One', startedAt: $startedAt, isPast: true)->isNew);
+    }
+
+    #[Test]
     public function it_ignores_old_items_of_a_backup_too(): void
     {
         $this->report('12:00:00', 'studio', 'A - One', startedAt: '12:00:00', duration: 240.0);

@@ -112,7 +112,7 @@ abstract class PlayStorageTestCase extends TestCase
     public function it_finds_the_plays_between_two_times(): void
     {
         foreach (['d' => '12:03:00.001', 'c' => '12:03:00', 'b' => '12:01:00', 'a' => '12:00:59.999'] as $id => $time) {
-            $this->storage->save($this->play($id, $time)->hiddenAt($this->time('13:00:00')));
+            $this->storage->save($this->play($id, $time)->withHiddenAt($this->time('13:00:00')));
         }
 
         $this->storage->save($this->play('other', '12:02:00', station: 'WXYZ'));
@@ -138,7 +138,7 @@ abstract class PlayStorageTestCase extends TestCase
         $this->storage->save($this->play('song', '12:00:00', type: ItemType::Song, artist: 'Beyoncé', title: 'Crazy in Love'));
         $this->storage->save($this->play('unknown', '12:04:00', artist: 'AC/DC', title: '100% Rock_Off!'));
         $this->storage->save($this->play('ad', '12:08:00', type: ItemType::Ad, title: 'Buy a car'));
-        $this->storage->save($this->play('hidden', '12:09:00')->hiddenAt($this->time('13:00:00')));
+        $this->storage->save($this->play('hidden', '12:09:00')->withHiddenAt($this->time('13:00:00')));
 
         self::assertSame(['unknown', 'song'], $this->found(new PlayQuery('wxyz')));
         self::assertSame(['ad'], $this->found(new PlayQuery('wxyz', types: [ItemType::Ad])));
@@ -222,12 +222,13 @@ abstract class PlayStorageTestCase extends TestCase
         $this->storage->save($this->play('old', '11:00:00', category: 'OLD'));
         $this->storage->save($this->play('a', '12:00:00', category: 'COM'));
         $this->storage->save($this->play('b', '12:01:00', category: 'MUS'));
-        $this->storage->save($this->play('c', '12:02:00', category: 'MUS')->hiddenAt($this->time('13:00:00')));
+        $this->storage->save($this->play('c', '12:02:00', category: 'MUS')->withHiddenAt($this->time('13:00:00')));
         $this->storage->save($this->play('d', '12:03:00', category: '42'));
         $this->storage->save($this->play('none', '12:04:00'));
         $this->storage->save($this->play('other', '12:05:00', station: 'other', category: 'COM'));
 
         self::assertSame(['MUS' => 2, '42' => 1, 'COM' => 1], $this->storage->countCategories('wxyz', $this->time('12:00:00')));
+        self::assertSame(['MUS' => 2, '42' => 1, 'COM' => 1, 'OLD' => 1], $this->storage->countCategories('wxyz'));
     }
 
     #[Test]

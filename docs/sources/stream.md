@@ -9,19 +9,23 @@ Use another source when you can. This one has the fewest details, and works when
 You listen for a moment. The source opens the stream, waits for the first text, and hangs up. That mostly takes about a second, and stops after about 15.
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\StreamSource;
+
 $receiver->poll('wxyz', new StreamSource('https://stream.example.com/live.mp3'));
 ```
 
 - **Every check counts as a listener** in the station's own numbers, for a moment. Ask every 30 seconds or so, and only for stations that agree to it. Give your app a name they can recognize:
 
   ```php
+  use AmpedRadio\PlaylistHistory\Http\StreamInfoFetcher;
+
   new StreamSource($url, fetcher: new StreamInfoFetcher(userAgent: 'my-app/1.0'));
   ```
 
 - **Many streams send you on to another server.** That is refused unless you list the host, so that a stream cannot make your server open private addresses. The error names the host that is missing.
 
   ```php
-  new StreamSource('https://stream.example.com/live', redirectHosts: ['*.example.net']);
+  new StreamSource('https://stream.example.com/live', otherHosts: ['*.example.net']);
   ```
 
 - An `https` address may not send you on to an `http` one. Use the `http` address from the start when a station has nothing else.

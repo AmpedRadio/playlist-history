@@ -142,6 +142,16 @@ final class WebRequestReaderTest extends TestCase
         new WebRequestReader(fields: ['name' => 'title']);
     }
 
+    #[Test]
+    #[TestWith([' '])]
+    #[TestWith(['too long'])]
+    public function it_needs_a_name_for_the_source(string $source): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new WebRequestReader($source === 'too long' ? str_repeat('a', 191) : $source);
+    }
+
     private function report(string $message, WebRequestReader $reader = new WebRequestReader()): PlayReport
     {
         $report = $reader->read('wxyz', $message)->current;

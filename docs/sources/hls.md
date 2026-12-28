@@ -9,6 +9,8 @@ HLS cuts a stream into pieces of a few seconds, and lists the newest ones in a p
 You look at the newest part. The source reads the playlist, and takes the one with the lowest quality when there are several. It downloads the newest pieces of sound only when the playlist has no names.
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\HlsSource;
+
 $receiver->poll('wxyz', new HlsSource('https://stream.example.com/live.m3u8'));
 ```
 
@@ -27,6 +29,8 @@ $receiver->poll('wxyz', new HlsSource('https://stream.example.com/live.m3u8'));
 - Ask every 30 seconds or so, and only for stations that agree to it. Give your app a name they can recognize:
 
   ```php
+  use AmpedRadio\PlaylistHistory\Http\HlsFetcher;
+
   new HlsSource($url, fetcher: new HlsFetcher(userAgent: 'my-app/1.0'));
   ```
 

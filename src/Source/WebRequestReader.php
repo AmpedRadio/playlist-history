@@ -40,7 +40,7 @@ final readonly class WebRequestReader implements MessageReaderInterface
      * @param array<string, string> $fields Other names for the fields, for software that has its own, such as `['title' => 'song']`.
      * @param DateTimeZone|null $timeZone The zone of times that are sent without one. Without this, those are not used.
      *
-     * @throws InvalidArgumentException when a field does not exist
+     * @throws InvalidArgumentException when a field does not exist, or the source is empty or too long
      */
     public function __construct(
         private string $source = self::NAME,
@@ -48,6 +48,10 @@ final readonly class WebRequestReader implements MessageReaderInterface
         private ?DateTimeZone $timeZone = null,
     ) {
         $unknown = array_diff(array_keys($fields), self::FIELDS);
+
+        if (trim($source) === '' || mb_strlen($source) > self::LONGEST_ID) {
+            throw new InvalidArgumentException('The source must be text of 1 to ' . self::LONGEST_ID . ' characters.');
+        }
 
         if ($unknown !== []) {
             throw new InvalidArgumentException('There is no field named "' . implode('" or "', $unknown) . '".');

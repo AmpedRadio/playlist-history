@@ -440,6 +440,27 @@ final class PlaylistHistoryTest extends TestCase
     }
 
     #[Test]
+    public function it_keeps_original_messages_for_as_long_as_you_say(): void
+    {
+        $this->useRules(new HistoryConfig(payloadDays: 2));
+        $this->report('12:00:00', 'A - One', payload: 'message');
+        $this->clock->set('12:00:00 +2 days');
+        self::assertSame(0, $this->history->cleanUp());
+        $this->clock->set('12:00:01 +2 days');
+        self::assertSame(1, $this->history->cleanUp());
+    }
+
+    #[Test]
+    public function it_finds_a_play_by_its_id_even_when_it_is_hidden(): void
+    {
+        $play = $this->report('12:00:00', 'A - One')->play;
+        $this->history->hide($play->id);
+
+        self::assertSame('One', $this->history->find($play->id)?->title);
+        self::assertNull($this->history->find('missing'));
+    }
+
+    #[Test]
     public function it_refuses_to_change_a_play_that_does_not_exist(): void
     {
         $this->expectException(PlayNotFoundException::class);

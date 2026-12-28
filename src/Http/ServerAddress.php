@@ -11,6 +11,8 @@ use Uri\Rfc3986\Uri;
  * Checks the address of a server that you run or use.
  *
  * It may be inside your own network, so never let visitors choose it.
+ *
+ * @internal
  */
 final readonly class ServerAddress
 {

@@ -12,6 +12,8 @@ use DateTimeImmutable;
  *
  * Sources repeat themselves: they are asked every few seconds, send a message again after a lost connection, or
  * run next to another source for the same station. A song can also really be played twice in a row.
+ *
+ * @internal
  */
 final readonly class PlayMatcher
 {

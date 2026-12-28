@@ -16,6 +16,8 @@ use Override;
  */
 final readonly class AzuraCastSource implements SourceInterface
 {
+    public const string NAME = AzuraCastReader::NAME;
+
     private string $url;
 
     /**

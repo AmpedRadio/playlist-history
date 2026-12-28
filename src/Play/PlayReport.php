@@ -92,7 +92,10 @@ final readonly class PlayReport
         ?string $payload = null,
         public bool $isPast = false,
     ) {
-        $this->station = $this->id($station) ?? throw new InvalidArgumentException('The station must be text of 1 to ' . self::LONGEST_ID . ' characters.');
+        // Other methods look it up as it is, so spaces around it would hide its plays.
+        $this->station = $station === trim($station) && $this->id($station) !== null
+            ? $station
+            : throw new InvalidArgumentException('The station must be text of 1 to ' . self::LONGEST_ID . ' characters, without spaces around it.');
         $this->source = $this->id($source) ?? throw new InvalidArgumentException('The source must be text of 1 to ' . self::LONGEST_ID . ' characters.');
         $this->sourcePlayId = $this->id($sourcePlayId);
         $this->sourceTrackId = $this->id($sourceTrackId);

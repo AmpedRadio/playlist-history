@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AmpedRadio\PlaylistHistory;
 
 use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
+use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use AmpedRadio\PlaylistHistory\Exception\PlayNotFoundException;
 use AmpedRadio\PlaylistHistory\Exception\StorageException;
 use AmpedRadio\PlaylistHistory\Exception\UnusableTimeException;
@@ -166,10 +167,25 @@ final readonly class PlaylistHistory
     }
 
     /**
+     * One play by its ID, also when it is hidden or not a song.
+     *
+     * @return Play|null Null when it does not exist.
+     *
+     * @throws StorageException
+     */
+    public function find(string $id): ?Play
+    {
+        return $this->storage->find($id);
+    }
+
+    /**
      * The newest songs, including the one that is playing.
+     *
+     * @param int $limit From 1 to 500.
      *
      * @return list<Play>
      *
+     * @throws InvalidArgumentException when the limit is out of range
      * @throws StorageException
      */
     public function recent(string $station, int $limit = 20): array
@@ -178,6 +194,7 @@ final readonly class PlaylistHistory
     }
 
     /**
+     * @throws InvalidArgumentException when `olderThan` is not a play of this station
      * @throws StorageException
      */
     public function search(PlayQuery $query): PlayPage
@@ -265,7 +282,7 @@ final readonly class PlaylistHistory
         ?ItemType $type = null,
     ): Play {
         $play = $this->change($id, function (Play $play) use ($artist, $title, $album, $label, $type): Play {
-            $corrected = $play->correctedAt($this->now(), $artist, $title, $album, $label, $type);
+            $corrected = $play->withCorrection($this->now(), $artist, $title, $album, $label, $type);
             $isSameSong = $corrected->canBeSong() && [$corrected->artist, $corrected->title] === [$play->artist, $play->title];
 
             return $isSameSong || $this->songs === null ? $corrected : $corrected->withSong(null);
@@ -282,7 +299,7 @@ final readonly class PlaylistHistory
      */
     public function hide(string $id): Play
     {
-        return $this->change($id, fn(Play $play): Play => $play->hiddenAt($this->now()));
+        return $this->change($id, fn(Play $play): Play => $play->withHiddenAt($this->now()));
     }
 
     /**
@@ -291,24 +308,24 @@ final readonly class PlaylistHistory
      */
     public function restore(string $id): Play
     {
-        return $this->change($id, static fn(Play $play): Play => $play->hiddenAt(null));
+        return $this->change($id, static fn(Play $play): Play => $play->withHiddenAt(null));
     }
 
     /**
      * The categories that sources have sent, most used first, to see which ones still need a rule.
      *
-     * @param DateTimeImmutable $from Look at plays that started at this time or later.
+     * @param DateTimeImmutable|null $from Only plays that started at this time or later.
      *
      * @return list<UsedCategory>
      *
      * @throws StorageException
      */
-    public function categories(string $station, DateTimeImmutable $from): array
+    public function categories(string $station, ?DateTimeImmutable $from = null): array
     {
         $rules = $this->config->typeRulesFor($station);
         $used = [];
 
-        foreach ($this->storage->countCategories($station, UtcTime::from($from)) as $category => $plays) {
+        foreach ($this->storage->countCategories($station, $from === null ? null : UtcTime::from($from)) as $category => $plays) {
             $used[] = new UsedCategory((string) $category, $plays, $rules->typeOfCategory((string) $category));
         }
 

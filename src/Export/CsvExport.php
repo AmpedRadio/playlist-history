@@ -41,12 +41,16 @@ final readonly class CsvExport
      *
      * @return int How many plays were written. Hidden plays are left out.
      *
-     * @throws InvalidArgumentException when a day is not a date, or the last is before the first
+     * @throws InvalidArgumentException when a day is not a date, the last is before the first, or the file is not open
      * @throws ExportException
      * @throws StorageException
      */
     public function write(string $station, string $first, string $last, mixed $file, array $types = ItemType::PUBLIC): int
     {
+        if (! is_resource($file)) {
+            throw new InvalidArgumentException('The file is not open.');
+        }
+
         $local = $this->history->localTime($station);
         $all = $local->days($first, $last);
         $count = 0;

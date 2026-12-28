@@ -11,6 +11,8 @@ GET https://wxyz.airtime.pro/api/live-info-v2?timezone=UTC&days=1&shows=1
 ```
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\LibreTimeSource;
+
 $receiver->poll('wxyz', new LibreTimeSource('https://wxyz.airtime.pro'));
 ```
 

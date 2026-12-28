@@ -9,6 +9,8 @@ namespace AmpedRadio\PlaylistHistory\Source;
  *
  * PHP can do this too, but playout software does not always write an address correctly. An "&" in a name should be
  * sent as "%26". When it is not, the text after it is put back where it belongs.
+ *
+ * @internal
  */
 final readonly class FormFields
 {

@@ -97,9 +97,9 @@ final class MemoryPlayStorage implements PlayStorageInterface
     }
 
     #[Override]
-    public function countCategories(string $station, DateTimeImmutable $from): array
+    public function countCategories(string $station, ?DateTimeImmutable $from = null): array
     {
-        $plays = $this->newestFirst($station, static fn(Play $play): bool => $play->category !== null && $play->startedAt >= $from);
+        $plays = $this->newestFirst($station, static fn(Play $play): bool => $play->category !== null && ($from === null || $play->startedAt >= $from));
         $counts = array_count_values(array_map(static fn(Play $play): string => $play->category ?? '', $plays));
         ksort($counts, SORT_STRING);
         arsort($counts);
