@@ -207,6 +207,15 @@ $page = $history->search(new PlayQuery('wxyz', from: $monday, until: $tuesday, t
 $next = $history->search(new PlayQuery('wxyz', from: $monday, until: $tuesday, text: 'santana', olderThan: $page->next));
 ```
 
+To leave out songs that were skipped after a few seconds, set `minimumPlayTime`:
+
+```php
+$history = new PlaylistHistory($storage, new HistoryConfig(minimumPlayTime: 20.0));
+$history->search(new PlayQuery('wxyz', minimumPlayTime: 0.0)); // Still shows them all
+```
+
+They are saved like any other play, and `nowPlaying()` shows them while they last. Ads, jingles and talk are never left out for being short.
+
 ### CSV files
 
 ```php

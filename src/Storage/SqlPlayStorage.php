@@ -224,6 +224,10 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
             $where[] = 'hidden_at IS NULL';
         }
 
+        if ($query->minimumPlayTime !== null && $query->minimumPlayTime > 0.0) {
+            $where[] = $this->playedAtLeast($query->minimumPlayTime);
+        }
+
         if ($query->from !== null) {
             $where[] = 'started_at >= ?';
             $values[] = $this->time($query->from);
@@ -386,6 +390,21 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
     /**
      * @return ($time is null ? null : string)
      */
+    /**
+     * Only for what listeners get to see. A jingle is short by nature, and what is playing now has no end yet.
+     */
+    private function playedAtLeast(float $seconds): string
+    {
+        $milliseconds = match ($this->driver) {
+            'mysql' => 'TIMESTAMPDIFF(MICROSECOND, started_at, ended_at) / 1000',
+            'pgsql' => 'EXTRACT(EPOCH FROM (ended_at - started_at)) * 1000',
+            default => 'ROUND((julianday(ended_at) - julianday(started_at)) * 86400000)',
+        };
+        $types = implode(', ', array_map(static fn(ItemType $type): string => "'{$type->value}'", ItemType::PUBLIC));
+
+        return sprintf('(ended_at IS NULL OR type NOT IN (%s) OR %s >= %d)', $types, $milliseconds, (int) round($seconds * 1000));
+    }
+
     private function time(?DateTimeImmutable $time): ?string
     {
         return $time?->setTimezone(new DateTimeZone('UTC'))->format(self::TIME_FORMAT);

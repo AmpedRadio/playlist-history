@@ -32,6 +32,7 @@ final readonly class HistoryConfig
      * @param float $backupAfter How many seconds after an item of a better source should have ended the next source may take over. When its end cannot be known, that is `quietAfter` after it was last named.
      * @param DateTimeZone $timeZone Where your stations are, for `PlaylistHistory::localTime()`. Plays are saved in UTC, so you can change this at any time.
      * @param array<DateTimeZone> $stationTimeZones Another time zone for some stations, by station ID.
+     * @param float $minimumPlayTime Songs and unknown items that were over sooner, in seconds, are saved but not listed or exported. 0 shows them all.
      *
      * @throws InvalidArgumentException when a setting makes no sense
      */
@@ -47,12 +48,14 @@ final readonly class HistoryConfig
         public float $backupAfter = 120.0,
         public DateTimeZone $timeZone = new DateTimeZone('UTC'),
         public array $stationTimeZones = [],
+        public float $minimumPlayTime = 0.0,
     ) {
         $problem = match (true) {
             ! is_finite($quietAfter) || $quietAfter <= 0.0 => 'quietAfter must be more than 0 seconds',
             ! is_finite($startTolerance) || $startTolerance < 0.0 => 'startTolerance may not be negative',
             $payloadDays < 0 => 'payloadDays may not be negative',
             ! is_finite($backupAfter) || $backupAfter < 0.0 => 'backupAfter may not be negative',
+            ! is_finite($minimumPlayTime) || $minimumPlayTime < 0.0 => 'minimumPlayTime may not be negative',
             default => null,
         };
 

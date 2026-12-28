@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AmpedRadio\PlaylistHistory\Storage;
 
 use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
+use AmpedRadio\PlaylistHistory\Play\ItemType;
 use AmpedRadio\PlaylistHistory\Play\PlainText;
 use AmpedRadio\PlaylistHistory\Play\Play;
+use AmpedRadio\PlaylistHistory\Play\UtcTime;
 use Closure;
 use DateTimeImmutable;
 use Override;
@@ -76,6 +78,10 @@ final class MemoryPlayStorage implements PlayStorageInterface
         $words = explode(' ', PlainText::from($query->text));
         $plays = $this->newestFirst($query->station, static fn(Play $play): bool => in_array($play->type, $query->types, true)
             && ($query->includeHidden || $play->hiddenAt === null)
+            && ! ($query->minimumPlayTime !== null
+                && $play->endedAt !== null
+                && in_array($play->type, ItemType::PUBLIC, true)
+                && UtcTime::between($play->startedAt, $play->endedAt) < $query->minimumPlayTime)
             && ($query->from === null || $play->startedAt >= $query->from)
             && ($query->until === null || $play->startedAt < $query->until)
             && ($last === null || [$play->startedAt, $play->id] < [$last->startedAt, $last->id])
