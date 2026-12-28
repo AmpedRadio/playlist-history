@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-16"?>
+<ZettaLite Version="0.0.0">
+  <LogEventCollection>
+    <LogEvent Type="SONG" ScheduledTime="2026-12-27T12:00:00.0000651Z" StartTime="2026-12-27T12:00:00.0000651Z" StartTimeLocal="12/27/2026 7:00:00 AM" Chain="SEGUE" Status="CURRENT" Duration="04:54" ZettaId="5003">
+      <Asset Type="SONG" AssetTypeName="Song" Title="Smooth" ZettaId="812" ThirdPartyId="S812" TotalLength="294.5" Artist1="Santana" Artist2="Rob Thomas" Album1="Supernatural" Album2="Greatest Hits" />
+    </LogEvent>
+    <LogEvent Type="SPOT" ScheduledTime="2026-12-27T12:04:54.0000651Z" StartTime="2026-12-27T12:04:54.0000651Z" Chain="SEGUE" Status="READY" Duration="01:00" ZettaId="5005">
+      <Asset Type="SPOT" AssetTypeName="Spot" Title="Buy a car" ZettaId="901" TotalLength="60" Sponsor1="Example Cars" />
+    </LogEvent>
+  </LogEventCollection>
+</ZettaLite>

@@ -286,7 +286,7 @@ final readonly class PlaylistHistory
             originalArtist: $report->originalArtist,
             originalTitle: $report->originalTitle,
             startedAt: $start,
-            lastSeenAt: $this->isPlaying($report, $next) ? UtcTime::latest($start, $now) : $start,
+            lastSeenAt: $start,
             reportedType: $report->type,
             startIsEstimated: $startedAt === null,
             duration: $report->duration,
@@ -298,6 +298,10 @@ final readonly class PlaylistHistory
             sourceTrackId: $report->sourceTrackId,
             payload: $report->payload,
         )->sortedBy($this->config->typeRulesFor($report->station));
+
+        if ($this->isPlaying($report, $next) && ! $this->matcher->isStuck($play, $now)) {
+            $play = $play->seenAt($now);
+        }
 
         if ($previous !== null && ($previous->endedAt === null || ($previous->endIsEstimated && $previous->endedAt > $start))) {
             $this->storage->save($this->endBefore($previous, $start));
@@ -318,8 +322,15 @@ final readonly class PlaylistHistory
     {
         $extended = $play->withDetailsFrom($report)->sortedBy($this->config->typeRulesFor($play->station));
 
-        if ($play->endedAt === null && $this->isPlaying($report, $play->id === $next?->id ? null : $next)) {
-            $extended = $extended->seenAt($now);
+        if ($this->isPlaying($report, $play->id === $next?->id ? null : $next) && $this->storage->latest($play->station)?->id === $play->id) {
+            // The source stopped for a moment, and went on with the same item.
+            if ($play->endedAt !== null && $play->source === $report->source && $report->endedAt === null) {
+                $extended = $extended->continuing();
+            }
+
+            if ($extended->endedAt === null && ! $this->matcher->isStuck($extended, $now)) {
+                $extended = $extended->seenAt($now);
+            }
         }
 
         // It was first noticed while it was already playing, and now a source says when it really started.

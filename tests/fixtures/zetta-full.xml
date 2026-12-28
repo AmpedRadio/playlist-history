@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="ASCII"?>
+<ZettaClipboard Version="0.0.0" MessageType="0">
+  <Station StationID="3" Name="WXYZ" CallLetters="WXYZ"/>
+  <LogEvents>
+    <LogEvent LogEventID="5001" Description="Thank You - Dido" AirStarttime="2026-12-27T11:55:45Z" AirStoptime="2026-12-27T11:59:30Z" StatusCode="2">
+      <AssetEvent>
+        <Asset AssetID="811" AssetTypeID="1" Title="Thank You" AssetTypeName="Song" ISRC="" Label="">
+          <Resource ResourceID="1" ResourceFile="\\STUDIO\Content\811.wav" Length="225.4"/>
+          <Artist ArtistID="1" Name="Dido"/>
+        </Asset>
+      </AssetEvent>
+    </LogEvent>
+    <LogEvent LogEventID="5002" Description="Buy a car" AirStarttime="2026-12-27T11:59:30Z" AirStoptime="2026-12-27T12:00:00Z" StatusCode="2">
+      <AssetEvent>
+        <Asset AssetID="901" AssetTypeID="2" Title="Buy a car" AssetTypeName="Spot">
+          <Resource ResourceID="2" Length="30"/>
+          <Sponsor SponsorID="1" Name="Example Cars"/>
+        </Asset>
+      </AssetEvent>
+    </LogEvent>
+    <LogEvent LogEventID="5003" Description="Smooth - Santana" AirStarttime="2026-12-27T12:00:00Z" AirStoptime="2026-12-27T12:04:54Z" StatusCode="2" LastStarted="true">
+      <AssetEvent>
+        <Asset AssetID="812" AssetTypeID="1" Title="Smooth" AssetTypeName="Song" ThirdPartyID="S812" Label="Arista" ISRC="USAR19900033">
+          <Resource ResourceID="3" Length="294.5"/>
+          <Artist ArtistID="2" Name="Santana"/>
+          <Artist ArtistID="3" Name="Beyoncé"/>
+          <Album AlbumID="1" Name="Supernatural"/>
+          <StationSpecific StationID="3"><Category CategoryID="24" Name="G1" CategoryGroup="Gold" LongName="Gold 1"/></StationSpecific>
+        </Asset>
+      </AssetEvent>
+    </LogEvent>
+    <LogEvent LogEventID="5004" Description="Porcelain - Moby" AirStarttime="2026-12-27T12:04:54Z" StatusCode="1">
+      <AssetEvent>
+        <Asset AssetID="813" AssetTypeID="1" Title="Porcelain" AssetTypeName="Song"><Artist Name="Moby"/></Asset>
+      </AssetEvent>
+    </LogEvent>
+  </LogEvents>
+</ZettaClipboard>

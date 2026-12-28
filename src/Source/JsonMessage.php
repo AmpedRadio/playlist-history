@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AmpedRadio\PlaylistHistory\Source;
+
+use AmpedRadio\PlaylistHistory\Exception\UnreadableMessageException;
+use AmpedRadio\TrackMetadata\Http\JsonData;
+use JsonException;
+
+/**
+ * Reads JSON messages without trusting what is in them.
+ */
+final readonly class JsonMessage
+{
+    /**
+     * @param string $service The service's name, for the error.
+     * @param string $key A key that every message of this kind has.
+     *
+     * @throws UnreadableMessageException
+     */
+    public static function decode(string $message, string $service, string $key): JsonData
+    {
+        $data = self::parse($message, $service);
+
+        if (! is_array($data) || ! array_key_exists($key, $data)) {
+            throw new UnreadableMessageException("This is not a message from {$service}: \"{$key}\" is missing.");
+        }
+
+        return new JsonData($data);
+    }
+
+    /**
+     * @param string $service The service's name, for the error.
+     *
+     * @throws UnreadableMessageException
+     */
+    public static function decodeList(string $message, string $service): JsonData
+    {
+        $data = self::parse($message, $service);
+
+        if (! is_array($data) || ! array_is_list($data)) {
+            throw new UnreadableMessageException("This is not a list from {$service}.");
+        }
+
+        return new JsonData($data);
+    }
+
+    /**
+     * @throws UnreadableMessageException
+     */
+    private static function parse(string $message, string $service): mixed
+    {
+        try {
+            return json_decode($message, associative: true, flags: JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+        } catch (JsonException $exception) {
+            throw new UnreadableMessageException("This is not JSON from {$service}: {$exception->getMessage()}.", previous: $exception);
+        }
+    }
+}

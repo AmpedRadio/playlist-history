@@ -10,6 +10,7 @@ Notable changes to this project are documented here, following [Keep a Changelog
 - Show what is playing now and the newest songs, and search by date, type, artist or title.
 - Save ads, promos, jingles and talk too, and leave them out of what is shown by default.
 - Tell songs from other items by category, with rules you can change per station, or by a length that is too short for a song. Changed rules can be applied to the whole history.
+- Receive plays from Zetta and AzuraCast, which send them, and from Radio.co, Icecast, SHOUTcast and AzuraCast by asking. Each has a page about its messages. Items that were missed are added when the source has a history.
 - Work out when an item ended, and mark every time that is estimated.
 - Put late reports and history lists in the right place.
 - Correct, hide and restore plays by hand. What the source sent is always kept.

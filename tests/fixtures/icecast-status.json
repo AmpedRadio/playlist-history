@@ -1,0 +1,25 @@
+{
+  "icestats": {
+    "admin": "admin@example.com",
+    "server_id": "Icecast 2.4.4",
+    "source": [
+      {
+        "listeners": 21,
+        "listenurl": "http://stream.example.com:8000/talk.mp3",
+        "server_name": "WXYZ Talk",
+        "server_type": "audio/mpeg",
+        "title": "The Morning Show",
+        "dummy": null
+      },
+      {
+        "listeners": 42,
+        "listener": [{"ID": 1, "IP": "192.0.2.7"}],
+        "listenurl": "http://stream.example.com:8000/live.mp3",
+        "server_name": "WXYZ",
+        "server_type": "audio/mpeg",
+        "title": "Santana - Smooth",
+        "dummy": null
+      }
+    ]
+  }
+}

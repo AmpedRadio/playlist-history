@@ -1,0 +1,7 @@
+{
+  "tracks": [
+    {"title": "Santana - Smooth", "start_time": "2026-12-27T12:00:00+00:00", "artwork_url": "https://images.example.com/1.jpg"},
+    {"title": "Dido - Thank You", "start_time": "2026-12-27T11:55:45+00:00", "artwork_url": "https://images.example.com/2.jpg"},
+    {"title": "Moby - Porcelain", "start_time": "2026-12-27T12:51:45+01:00", "artwork_url": "https://images.example.com/3.jpg"}
+  ]
+}

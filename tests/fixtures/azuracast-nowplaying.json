@@ -1,0 +1,50 @@
+{
+  "station": {"id": 1, "name": "WXYZ", "shortcode": "wxyz"},
+  "listeners": {"total": 12, "unique": 11, "current": 12},
+  "live": {"is_live": false, "streamer_name": "", "broadcast_start": null, "art": null},
+  "now_playing": {
+    "sh_id": 513666,
+    "played_at": 1798372800,
+    "duration": 287,
+    "playlist": "Gold",
+    "streamer": "",
+    "is_request": false,
+    "song": {
+      "id": "bd9c4e8555b46915f48160323702d0af",
+      "art": "https://radio.example.com/api/station/wxyz/art/7bc1a9648a28",
+      "custom_fields": [],
+      "text": "Santana - Smooth",
+      "artist": "Santana",
+      "title": "Smooth",
+      "album": "Supernatural",
+      "genre": "",
+      "isrc": "USAR19900033",
+      "lyrics": ""
+    },
+    "elapsed": 132,
+    "remaining": 155
+  },
+  "playing_next": null,
+  "song_history": [
+    {
+      "sh_id": 513665,
+      "played_at": 1798372792,
+      "duration": 8,
+      "playlist": "Jingles",
+      "streamer": "",
+      "is_request": false,
+      "song": {"id": "0cc175b9c0f1b6a831c399e269772661", "text": " - WXYZ Sweeper 4", "artist": "", "title": "WXYZ Sweeper 4", "album": "", "isrc": ""}
+    },
+    {
+      "sh_id": 513664,
+      "played_at": 1798372545,
+      "duration": 247,
+      "playlist": "Gold",
+      "streamer": "",
+      "is_request": false,
+      "song": {"id": "92eb5ffee6ae2fec3ad71c777531578f", "text": "Dido - Thank You", "artist": "Dido", "title": "Thank You", "album": "No Angel", "isrc": ""}
+    }
+  ],
+  "is_online": true,
+  "cache": null
+}
