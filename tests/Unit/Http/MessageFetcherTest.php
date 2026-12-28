@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace AmpedRadio\PlaylistHistory\Tests\Unit\Http;
 
+use AmpedRadio\PlaylistHistory\Exception\ConnectionException;
 use AmpedRadio\PlaylistHistory\Exception\SourceUnavailableException;
 use AmpedRadio\PlaylistHistory\Http\MessageFetcher;
 use AmpedRadio\PlaylistHistory\Tests\FakeHttpClient;
-use GuzzleHttp\Exception\ConnectException;
-use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -44,7 +43,7 @@ final class MessageFetcherTest extends TestCase
         $this->expectException(SourceUnavailableException::class);
         $this->expectExceptionMessageIs('example.com could not be reached: Timed out');
 
-        $failure = new ConnectException('Timed out', new Request('GET', 'https://example.com/now'));
+        $failure = new ConnectionException('Timed out');
         new MessageFetcher(new FakeHttpClient($failure))->fetch('https://example.com/now');
     }
 
@@ -52,8 +51,8 @@ final class MessageFetcherTest extends TestCase
     public function it_refuses_an_answer_that_is_too_large(): void
     {
         $this->expectException(SourceUnavailableException::class);
-        $this->expectExceptionMessageIs('example.com sent more than 5000000 bytes.');
+        $this->expectExceptionMessageIs('example.com sent more than 1000000 bytes.');
 
-        new MessageFetcher(new FakeHttpClient(str_repeat('x', 5_000_001)))->fetch('https://example.com/now');
+        new MessageFetcher(new FakeHttpClient(str_repeat('x', 1_000_001)))->fetch('https://example.com/now');
     }
 }

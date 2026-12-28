@@ -14,6 +14,9 @@ use DOMException;
  */
 final readonly class XmlMessage
 {
+    /** In bytes. */
+    private const int LARGEST = 1_000_000;
+
     /**
      * The message as UTF-8. What its first line says about the encoding is often wrong, so that is not used.
      */
@@ -38,6 +41,10 @@ final readonly class XmlMessage
      */
     public static function decode(string $text, string $service, array $names): Element
     {
+        if (strlen($text) > self::LARGEST) {
+            throw new UnreadableMessageException("This is too large for a message from {$service}.");
+        }
+
         // A document type can make a small message grow without end, or read files. These messages never have one.
         if (stripos($text, '<!DOCTYPE') !== false) {
             throw new UnreadableMessageException("This is not a message from {$service}: it has a document type.");

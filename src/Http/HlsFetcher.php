@@ -23,7 +23,7 @@ final readonly class HlsFetcher
     private UrlOpener $opener;
 
     /**
-     * @param ClientInterface|null $client Your own should have a time limit, and not follow redirects.
+     * @param ClientInterface|null $client Your own needs a limit for time and size, and may not follow redirects.
      * @param string $userAgent Name your app, so that a station can tell who is listening.
      * @param float $maxTime About how many seconds one file may take. One look at a stream mostly needs one to five files.
      *
@@ -38,7 +38,7 @@ final readonly class HlsFetcher
             throw new InvalidArgumentException('maxTime must be more than 0 seconds.');
         }
 
-        $this->opener = new UrlOpener($client ?? UrlOpener::client($maxTime), $userAgent);
+        $this->opener = new UrlOpener($client ?? new StreamingClient($maxTime), $userAgent);
     }
 
     /**
@@ -68,7 +68,9 @@ final readonly class HlsFetcher
         } catch (SourceUnavailableException $exception) {
             throw $exception;
         } catch (RuntimeException $exception) {
-            throw new SourceUnavailableException('The stream stopped.', previous: $exception);
+            $message = microtime(true) >= $deadline ? "{$opened->url->getHost()} took more than {$this->maxTime} seconds." : 'The stream stopped.';
+
+            throw new SourceUnavailableException($message, previous: $exception);
         } finally {
             $body->close();
         }

@@ -23,6 +23,9 @@ use AmpedRadio\PlaylistHistory\PlaylistHistory;
  */
 final readonly class PlayReceiver
 {
+    /** Services send up to a few dozen. The oldest are left out when there are more. */
+    private const int MOST_PAST = 500;
+
     public function __construct(
         private PlaylistHistory $history,
     ) {}
@@ -109,6 +112,6 @@ final readonly class PlayReceiver
         $reports = $isOldestFirst ? $reports : array_reverse($reports);
         usort($reports, static fn(PlayReport $a, PlayReport $b): int => $b->startedAt <=> $a->startedAt);
 
-        return $reports;
+        return array_slice($reports, 0, self::MOST_PAST);
     }
 }

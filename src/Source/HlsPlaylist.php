@@ -12,6 +12,9 @@ use AmpedRadio\TrackMetadata\Name\TextDecoder;
  */
 final readonly class HlsPlaylist
 {
+    /** In bytes. The names of a song need about a thousand. */
+    private const int LONGEST_ATTRIBUTES = 20_000;
+
     /**
      * @param string|null $smallest The address of the playlist with the lowest quality, when this one is a list of them.
      * @param list<string> $segments The addresses of the pieces of sound, the newest last.
@@ -34,9 +37,9 @@ final readonly class HlsPlaylist
      */
     public static function parse(string $contents): self
     {
-        $lines = preg_split('/\s*[\r\n]\s*/', trim(new TextDecoder()->decode($contents), "\u{FEFF} \t\r\n"));
+        $lines = array_map(trim(...), explode("\n", str_replace("\r", "\n", ltrim(new TextDecoder()->decode($contents), "\u{FEFF} \t\r\n"))));
 
-        if ($lines === false || ! str_starts_with($lines[0], '#EXTM3U')) {
+        if (! str_starts_with($lines[0], '#EXTM3U')) {
             throw new UnreadableMessageException('This address is not an HLS playlist.');
         }
 
@@ -94,7 +97,7 @@ final readonly class HlsPlaylist
      */
     public static function attributes(string $text): array
     {
-        preg_match_all('/(?:^|,)\s*([\w-]++)=(?:"((?:[^"\\\\]++|\\\\.)*+)"|([^",]*+))/s', $text, $matches, PREG_SET_ORDER);
+        preg_match_all('/(?:^|,)\s*([\w-]++)=(?:"((?:[^"\\\\]++|\\\\.)*+)"|([^",]*+))/s', substr($text, 0, self::LONGEST_ATTRIBUTES), $matches, PREG_SET_ORDER);
         $attributes = [];
 
         foreach ($matches as $match) {

@@ -72,4 +72,28 @@ final class Id3ReaderTest extends TestCase
     {
         self::assertSame([], new Id3Reader()->read($sound));
     }
+
+    #[Test]
+    public function it_reads_a_tag_inside_another_only_once(): void
+    {
+        // Every tag says that the whole file belongs to it.
+        $sound = str_repeat("ID3\x03\0\0\x00\x3D\0\0TIT2\x00\x0F\0\0\0\0", 50) . str_repeat('A', 1_100_000);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $tags = new Id3Reader()->read($sound);
+
+        self::assertLessThanOrEqual(1, count($tags));
+        self::assertLessThan(5_000_000, memory_get_peak_usage() - $before);
+    }
+
+    #[Test]
+    public function it_leaves_out_a_text_that_is_too_long_for_a_name(): void
+    {
+        $tag = static fn(string $id, string $text): string => $id . pack('N', strlen($text) + 1) . "\0\0\3{$text}";
+        $frames = $tag('TIT2', str_repeat('a', 10_001)) . $tag('TPE1', 'Santana');
+        $size = strlen($frames);
+        $sound = "ID3\x03\0\0" . chr($size >> 21 & 127) . chr($size >> 14 & 127) . chr($size >> 7 & 127) . chr($size & 127) . $frames;
+
+        self::assertSame([['TPE1' => 'Santana']], new Id3Reader()->read($sound));
+    }
 }

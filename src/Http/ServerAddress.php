@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AmpedRadio\PlaylistHistory\Http;
 
 use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
+use Uri\Rfc3986\Uri;
 
 /**
  * Checks the address of a server that you run or use.
@@ -20,7 +21,10 @@ final readonly class ServerAddress
      */
     public static function from(string $server): string
     {
-        if (preg_match('/^https?:\/\/[^\s?#@]+$/iD', $server) !== 1) {
+        $address = preg_match('/^https?:\/\/[^\s?#@]+$/iD', $server) === 1 ? Uri::parse($server) : null;
+        $port = $address?->getPort() ?? 443;
+
+        if ($address === null || ($address->getHost() ?? '') === '' || $port < 1 || $port > 65_535) {
             throw new InvalidArgumentException('The server must be a web address, such as "https://radio.example.com".');
         }
 

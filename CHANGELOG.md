@@ -23,4 +23,5 @@ Notable changes to this project are documented here, following [Keep a Changelog
 - Read the names inside HLS streams: in the playlist, in its date ranges, or in the sound.
 - Put late reports and history lists in the right place.
 - Correct, hide and restore plays by hand. What the source sent is always kept.
+- Limit the time, size and memory that anything from outside can take.
 - Keep the history in SQLite, MySQL, MariaDB or PostgreSQL, or in a storage of your own.

@@ -13,6 +13,9 @@ use JsonException;
  */
 final readonly class JsonMessage
 {
+    /** In bytes. */
+    private const int LARGEST = 1_000_000;
+
     /**
      * @param string $service The service's name, for the error.
      * @param string $key A key that every message of this kind has.
@@ -51,6 +54,11 @@ final readonly class JsonMessage
      */
     private static function parse(string $message, string $service): mixed
     {
+        // In memory, JSON can take a hundred times as much.
+        if (strlen($message) > self::LARGEST) {
+            throw new UnreadableMessageException("This is too large for a message from {$service}.");
+        }
+
         try {
             return json_decode($message, associative: true, flags: JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
         } catch (JsonException $exception) {

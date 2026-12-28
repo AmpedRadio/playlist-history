@@ -7,9 +7,6 @@ namespace AmpedRadio\PlaylistHistory\Http;
 use AmpedRadio\PlaylistHistory\Exception\SourceUnavailableException;
 use AmpedRadio\TrackMetadata\Download\UrlPolicy;
 use AmpedRadio\TrackMetadata\Exception\UrlNotAllowedException;
-use GuzzleHttp\Client;
-use GuzzleHttp\Handler\StreamHandler;
-use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Request;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
@@ -26,23 +23,6 @@ final readonly class UrlOpener
         private ClientInterface $client,
         private string $userAgent,
     ) {}
-
-    /**
-     * A client that gives the answer while it is still coming in, and does not follow redirects by itself.
-     */
-    public static function client(float $maxTime): ClientInterface
-    {
-        // Guzzle's usual handler would wait for the end of the stream.
-        return new Client([
-            'handler' => HandlerStack::create(new StreamHandler()),
-            'stream' => true,
-            'allow_redirects' => false,
-            'decode_content' => false,
-            'timeout' => $maxTime,
-            // One read that hangs cannot use much more than the time there is.
-            'read_timeout' => min($maxTime, 5.0),
-        ]);
-    }
 
     /**
      * @param float $deadline From microtime(true).
