@@ -9,7 +9,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 
 /**
- * Reads times in the ways that software writes them: "2026-12-27T12:00:00Z", "2026-12-27 12:00:00" or "1798372800".
+ * Reads times in the ways that software writes them: "2026-12-27T12:00:00Z", "2026-12-27 12:00:00",
+ * "2026-12-27 13:00:00 +0100" or "1798372800".
  *
  * @internal
  */
@@ -25,7 +26,8 @@ final readonly class SentTime
             return new DateTimeImmutable("@{$match[1]}." . ($match[2] ?? '0'));
         }
 
-        $time = str_replace(' ', 'T', $text ?? '');
+        $time = preg_replace('/ ([+-]\d\d):?(\d\d)$/D', '$1:$2', $text ?? '') ?? '';
+        $time = str_replace(' ', 'T', $time);
         $withZone = IsoTime::parse($time);
 
         if ($withZone !== null || $timeZone === null || IsoTime::parse("{$time}Z") === null) {

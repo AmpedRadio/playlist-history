@@ -52,6 +52,23 @@ final readonly class JsonMessage
     }
 
     /**
+     * The part of a message that is worth keeping, for the play's payload.
+     *
+     * @param list<string> $fields
+     * @param array<string, string|null> $extra
+     */
+    public static function encode(JsonData $item, array $fields, array $extra = []): string
+    {
+        $values = [];
+
+        foreach ($fields as $field) {
+            $values[$field] = $item->get($field)->isTrue() ? true : $item->get($field)->text();
+        }
+
+        return json_encode([...$values, ...$extra], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
      * @throws UnreadableMessageException
      */
     private static function parse(string $message, string $service): mixed

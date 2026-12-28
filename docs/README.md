@@ -4,9 +4,14 @@ Each page says how plays arrive, what the messages look like, which fields are r
 
 | Source | Name | How plays arrive | Start time | Length | Kind of item | Missed plays |
 |---|---|---|---|---|---|---|
+| [Aiir](sources/aiir.md) | `aiir` | You ask | Yes | No | No | Last 100 items |
 | [AzuraCast](sources/azuracast.md) | `azuracast` | Sent to you, or you ask | Yes | Yes | The playlist's name | Last few items, in the same message |
+| [Broadcast Radio](sources/broadcast-radio.md), for Myriad | `broadcast-radio` | You ask | Yes | No | No | Last few items, in the same message |
+| [CloudRadio](sources/cloudradio.md) | `cloudradio` | You ask | Yes | No | No | No |
 | [HLS](sources/hls.md), for streams that end in `.m3u8` | `hls` | You look at the newest part | Sometimes | Sometimes | Ads, sometimes | No |
 | [Icecast](sources/icecast.md) | `icecast` | You ask | When first seen | No | No | No |
+| [Infomaniak](sources/infomaniak.md) | `infomaniak` | You ask | Yes | No | No | Last 100 items, in the same message |
+| [laut.fm](sources/laut-fm.md) | `laut.fm` | You ask | Yes | Usually | Sometimes | Last 10 items, in the same message |
 | [LibreTime and Airtime](sources/libretime.md) | `libretime` | You ask | Yes | Yes | The station's own track types | The last item |
 | [Radio.co](sources/radio-co.md) | `radio.co` | You ask | Yes | No | No | Last 20 items |
 | [Rivendell](sources/rivendell.md) | The one you choose | Sent to you | Yes | Yes | The cart's group | No |

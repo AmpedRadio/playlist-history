@@ -2,6 +2,12 @@
 
 Notable changes to this project are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Ask Aiir, Broadcast Radio, CloudRadio, Infomaniak and laut.fm what a station plays. Each has a page about its messages.
+
 ## [0.2.0] - 2026-12-28
 
 ### Changed
