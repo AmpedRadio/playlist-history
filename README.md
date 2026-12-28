@@ -207,6 +207,27 @@ $page = $history->search(new PlayQuery('wxyz', from: $monday, until: $tuesday, t
 $next = $history->search(new PlayQuery('wxyz', from: $monday, until: $tuesday, text: 'santana', olderThan: $page->next));
 ```
 
+### CSV files
+
+```php
+$file = fopen('december.csv', 'w');
+new CsvExport($history)->write('wxyz', '2026-12-01', '2026-12-31', $file);
+fclose($file);
+```
+
+The days and times are those of the station's [time zone](#times). Like everywhere else, only songs and unknown items are included, unless you pass `types: ItemType::cases()`. Use `php://output` to send the file to a browser.
+
+Choose the columns, their headings and more with `CsvFormat`:
+
+```php
+new CsvExport($history, new CsvFormat(
+    columns: [CsvColumn::Date, CsvColumn::Start, 'Performer' => CsvColumn::Artist, CsvColumn::Title],
+    separator: ';', // For Excel in countries that write "1,5"
+));
+```
+
+Names come from outside, and a spreadsheet would run one that starts with "=" as a formula. Those get a `'` in front, and so do harmless ones such as "+44". Turn that off with `escapesFormulas: false` when only other software reads the file.
+
 ### Corrections
 
 ```php
@@ -215,7 +236,7 @@ $history->hide($id);
 $history->restore($id);
 ```
 
-Sources cannot change the details of a corrected play. `originalArtist` and `originalTitle` never change.
+Sources cannot change the details of a corrected play. `originalArtist` and `originalTitle` always have what the source sent.
 
 ### Original messages
 

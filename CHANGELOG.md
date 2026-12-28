@@ -18,6 +18,7 @@ Notable changes to this project are documented here, following [Keep a Changelog
 - Work out when an item ended, and mark every time that is estimated.
 - Rank the sources of a station. A backup then only fills in details, takes over when the best source goes silent, and is replaced when that returns.
 - Show times and search by day in the station's own time zone.
+- Export the history to a CSV file for spreadsheets, with the columns you choose.
 - Put late reports and history lists in the right place.
 - Correct, hide and restore plays by hand. What the source sent is always kept.
 - Keep the history in SQLite, MySQL, MariaDB or PostgreSQL, or in a storage of your own.
