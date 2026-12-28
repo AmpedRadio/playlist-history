@@ -16,6 +16,7 @@ Notable changes to this project are documented here, following [Keep a Changelog
 - Receive plays from Zetta and AzuraCast, which send them, and from LibreTime, Airtime, Radio.co, Triton, Icecast, SHOUTcast and AzuraCast by asking. Each has a page about its messages. Items that were missed are added when the source has a history.
 - Link every play to its song in [Song Library](https://github.com/AmpedRadio/song-library), when you use it, and show the album, artwork and links it found. A song that is corrected there is right in the whole history.
 - Work out when an item ended, and mark every time that is estimated.
+- Rank the sources of a station. A backup then only fills in details, takes over when the best source goes silent, and is replaced when that returns.
 - Put late reports and history lists in the right place.
 - Correct, hide and restore plays by hand. What the source sent is always kept.
 - Keep the history in SQLite, MySQL, MariaDB or PostgreSQL, or in a storage of your own.

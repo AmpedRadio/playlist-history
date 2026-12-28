@@ -34,7 +34,7 @@ final readonly class PlayReceiver
     public function receive(StationUpdate $update): array
     {
         if ($update->isOffAir) {
-            $this->history->stop($update->station);
+            $this->history->stop($update->station, source: $update->source);
 
             return $this->add($update->past);
         }

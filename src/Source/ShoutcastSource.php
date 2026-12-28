@@ -55,7 +55,7 @@ final readonly class ShoutcastSource implements HistorySourceInterface
 
         return $data->get('streamstatus')->integer() === 1
             ? new StationUpdate($station, current: $this->report($station, $data->get('songtitle'), payload: $message))
-            : new StationUpdate($station, isOffAir: true);
+            : new StationUpdate($station, isOffAir: true, source: self::NAME);
     }
 
     #[Override]

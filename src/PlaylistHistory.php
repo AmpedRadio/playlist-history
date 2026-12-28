@@ -60,6 +60,8 @@ final readonly class PlaylistHistory
      *
      * Reports may arrive late or out of order, as long as they say when the item started.
      *
+     * With a source ranking, a source that is not the best can be ignored. You then get the better source's play.
+     *
      * The play is saved before the song library is used. If that fails, the next report or `linkSongs()` tries again.
      *
      * @throws StorageException
@@ -73,10 +75,29 @@ final readonly class PlaylistHistory
             $previous = $this->storage->latest($report->station, $startedAt);
             $next = $startedAt === null ? null : $this->storage->next($report->station, $startedAt);
             $known = $this->known($report, $startedAt, $now, $previous, $next);
+            $isSameItem = $known !== null;
 
-            return $known === null
-                ? new RecordedPlay($this->add($report, $startedAt, $now, $previous, $next), isNew: true)
-                : new RecordedPlay($this->extend($known, $report, $startedAt, $now, $previous, $next), isNew: false);
+            if ($known === null) {
+                $at = $startedAt ?? $now;
+                $neighbors = array_filter([$previous, $next]);
+                $covering = array_find($neighbors, fn(Play $play): bool => $this->matcher->isCovering($play, $report->source, $at));
+
+                if ($covering !== null) {
+                    return new RecordedPlay($covering, isNew: false);
+                }
+
+                $known = array_find($neighbors, fn(Play $play): bool => $this->matcher->isReplaceable($play, $report->source, $at));
+            }
+
+            if ($known === null) {
+                return new RecordedPlay($this->add($report, $startedAt, $now, $previous, $next), isNew: true);
+            }
+
+            if ($this->config->sourceRankingFor($report->station)->isBetter($report->source, $known->source)) {
+                $known = $this->replace($known, $report, $startedAt, $isSameItem);
+            }
+
+            return new RecordedPlay($this->extend($known, $report, $startedAt, $now, $previous, $next), isNew: false);
         });
 
         return $recorded->play->songId === null ? new RecordedPlay($this->link($recorded->play), $recorded->isNew) : $recorded;
@@ -85,16 +106,22 @@ final readonly class PlaylistHistory
     /**
      * Ends what is playing, for sources that say when an item or the whole station stops.
      *
-     * @return Play|null Null when nothing was playing.
+     * @param string|null $source Who says so. It is ignored when a better source started the item.
+     *
+     * @return Play|null Null when nothing was playing, or it goes on.
      *
      * @throws StorageException
      */
-    public function stop(string $station, ?DateTimeImmutable $at = null): ?Play
+    public function stop(string $station, ?DateTimeImmutable $at = null, ?string $source = null): ?Play
     {
-        return $this->storage->lock($station, function () use ($station, $at): ?Play {
+        return $this->storage->lock($station, function () use ($station, $at, $source): ?Play {
             $play = $this->storage->latest($station);
 
             if ($play === null || $play->endedAt !== null) {
+                return null;
+            }
+
+            if ($source !== null && $this->matcher->isCovering($play, $source, $this->now())) {
                 return null;
             }
 
@@ -438,6 +465,30 @@ final readonly class PlaylistHistory
         $this->storage->save($play);
 
         return $play;
+    }
+
+    /**
+     * Lets a better source say what a play was. The play before it then ends when this one really started.
+     */
+    private function replace(Play $play, PlayReport $report, ?DateTimeImmutable $startedAt, bool $isSameItem): Play
+    {
+        $replaced = $play->replacedBy($report, $isSameItem)->namedBy($this->config->titleFormatsFor($play->station));
+
+        if ($startedAt === null || ($play->endedAt !== null && $play->endedAt <= $startedAt)) {
+            return $replaced;
+        }
+
+        $before = $this->storage->latest($play->station, UtcTime::add($play->startedAt, -0.001));
+
+        if ($before !== null && $before->startedAt >= $startedAt) {
+            return $replaced;
+        }
+
+        if ($before !== null && $before->endIsEstimated) {
+            $this->storage->save($this->endBefore($before, $startedAt));
+        }
+
+        return $replaced->startingAt($startedAt);
     }
 
     private function extend(Play $play, PlayReport $report, ?DateTimeImmutable $startedAt, DateTimeImmutable $now, ?Play $previous, ?Play $next): Play
