@@ -10,6 +10,7 @@ use AmpedRadio\PlaylistHistory\Exception\StorageException;
 use AmpedRadio\PlaylistHistory\Play\ItemType;
 use AmpedRadio\PlaylistHistory\Play\LocalTime;
 use AmpedRadio\PlaylistHistory\Play\Period;
+use AmpedRadio\PlaylistHistory\Play\Play;
 use AmpedRadio\PlaylistHistory\Play\PlayDetails;
 use AmpedRadio\PlaylistHistory\PlaylistHistory;
 use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
@@ -25,7 +26,7 @@ use DateTimeImmutable;
  */
 final readonly class CsvExport
 {
-    private const int PAGE = 500;
+    private const int PAGE = 100;
 
     public function __construct(
         private PlaylistHistory $history,
@@ -78,7 +79,8 @@ final readonly class CsvExport
 
         do {
             $page = $this->history->search(new PlayQuery($station, $day->from, $day->until, types: $types, limit: self::PAGE, olderThan: $olderThan));
-            $plays = [...$plays, ...$page->plays];
+            // Original messages can be large, and are not in the file.
+            $plays = [...$plays, ...array_map(static fn(Play $play): Play => $play->withoutPayload(), $page->plays)];
             $olderThan = $page->next;
         } while ($olderThan !== null);
 

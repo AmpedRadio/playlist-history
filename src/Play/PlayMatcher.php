@@ -27,10 +27,19 @@ final readonly class PlayMatcher
 
     /**
      * Whether a play with the same ID from the same source is not just an old one whose ID was used again.
+     *
+     * The names may differ, because a source can correct them while the item plays.
      */
-    public function isRecent(Play $play, ?DateTimeImmutable $startedAt, DateTimeImmutable $now): bool
+    public function isSameId(Play $play, PlayReport $report, ?DateTimeImmutable $startedAt, DateTimeImmutable $now): bool
     {
-        return abs(UtcTime::between($play->startedAt, $startedAt ?? $now)) <= self::SAME_ID_WITHIN;
+        $difference = abs(UtcTime::between($play->startedAt, $startedAt ?? $now));
+
+        if ($difference > self::SAME_ID_WITHIN) {
+            return false;
+        }
+
+        return $this->hasSameNames($play, $report)
+            || ($startedAt === null ? ! $this->isQuiet($play, $now) : $difference <= $this->config->startTolerance);
     }
 
     /**
@@ -73,11 +82,8 @@ final readonly class PlayMatcher
             return false;
         }
 
-        $end = $play->endedAt ?? UtcTime::latest($play->lastSeenAt, $play->expectedEnd() ?? $play->lastSeenAt);
-        // Some sources only say when an item starts. Without a length, there is no telling when it should have ended.
-        $isEndKnown = $play->endedAt !== null
-            || $play->duration !== null
-            || UtcTime::between($play->startedAt, $play->lastSeenAt) > $this->config->startTolerance;
+        $end = $play->endedAt ?? $this->probableEnd($play);
+        $isEndKnown = $play->endedAt !== null || $this->hasSignOfEnd($play);
 
         return UtcTime::between($at, $play->startedAt) <= $this->config->startTolerance
             && UtcTime::between($end, $at) <= ($isEndKnown ? $this->config->backupAfter : $this->config->quietAfter);
@@ -93,7 +99,35 @@ final readonly class PlayMatcher
     }
 
     /**
-     * Whether nothing was heard about a play for so long that it is probably over.
+     * Whether there is something to tell the end by. Some sources only say when an item starts, and not how long it is.
+     */
+    public function hasSignOfEnd(Play $play): bool
+    {
+        return $play->duration !== null || UtcTime::between($play->startedAt, $play->lastSeenAt) > $this->config->startTolerance;
+    }
+
+    /**
+     * When a play ended, or will at the earliest, as far as its length and what was heard about it can tell.
+     */
+    public function probableEnd(Play $play): DateTimeImmutable
+    {
+        $expected = $play->expectedEnd();
+
+        return $this->isStuck($play)
+            ? $expected ?? UtcTime::add($play->startedAt, self::LONGEST_PLAY)
+            : UtcTime::latest($play->lastSeenAt, $expected ?? $play->lastSeenAt);
+    }
+
+    /**
+     * Whether a play is over by the given time, although nobody said so.
+     */
+    public function isOver(Play $play, DateTimeImmutable $at): bool
+    {
+        return UtcTime::between($this->probableEnd($play), $at) > $this->config->quietAfter;
+    }
+
+    /**
+     * Whether nothing was heard about a play for so long that the same names are now another play.
      */
     public function isQuiet(Play $play, DateTimeImmutable $now): bool
     {
@@ -105,9 +139,9 @@ final readonly class PlayMatcher
     /**
      * Whether a source keeps naming an item that must have ended long ago. Some do that when they stop working.
      */
-    public function isStuck(Play $play, DateTimeImmutable $now): bool
+    private function isStuck(Play $play): bool
     {
-        return UtcTime::between($play->startedAt, $now) > ($play->duration ?? self::LONGEST_PLAY) + $this->config->quietAfter;
+        return UtcTime::between($play->startedAt, $play->lastSeenAt) > ($play->duration ?? self::LONGEST_PLAY) + $this->config->quietAfter;
     }
 
     /**

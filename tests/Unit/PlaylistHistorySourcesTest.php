@@ -13,6 +13,7 @@ use AmpedRadio\PlaylistHistory\Play\RecordedPlay;
 use AmpedRadio\PlaylistHistory\PlaylistHistory;
 use AmpedRadio\PlaylistHistory\Receiver\PlayReceiver;
 use AmpedRadio\PlaylistHistory\Receiver\StationUpdate;
+use AmpedRadio\PlaylistHistory\Source\AzuraCastReader;
 use AmpedRadio\PlaylistHistory\Storage\MemoryPlayStorage;
 use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
 use AmpedRadio\PlaylistHistory\Tests\FakeClock;
@@ -164,6 +165,16 @@ final class PlaylistHistorySourcesTest extends TestCase
 
         $receiver->receive(new StationUpdate('wxyz', isOffAir: true, source: 'studio'));
         self::assertNull($this->history->nowPlaying('wxyz'));
+    }
+
+    #[Test]
+    public function it_knows_which_source_says_that_the_station_is_off_air(): void
+    {
+        $this->report('12:00:00', 'studio', 'A - One', duration: 240.0);
+        $this->clock->set('12:01:00');
+        new PlayReceiver($this->history)->receive(new AzuraCastReader()->read('wxyz', '{"is_online": false}'));
+
+        self::assertNotNull($this->history->nowPlaying('wxyz'));
     }
 
     #[Test]

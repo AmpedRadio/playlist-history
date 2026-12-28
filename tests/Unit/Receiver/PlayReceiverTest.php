@@ -8,6 +8,7 @@ use AmpedRadio\PlaylistHistory\Exception\SourceUnavailableException;
 use AmpedRadio\PlaylistHistory\Http\MessageFetcher;
 use AmpedRadio\PlaylistHistory\Play\ItemType;
 use AmpedRadio\PlaylistHistory\Play\Play;
+use AmpedRadio\PlaylistHistory\Play\PlayReport;
 use AmpedRadio\PlaylistHistory\PlaylistHistory;
 use AmpedRadio\PlaylistHistory\Receiver\PlayReceiver;
 use AmpedRadio\PlaylistHistory\Receiver\StationUpdate;
@@ -17,9 +18,11 @@ use AmpedRadio\PlaylistHistory\Storage\MemoryPlayStorage;
 use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
 use AmpedRadio\PlaylistHistory\Tests\FakeClock;
 use AmpedRadio\PlaylistHistory\Tests\FakeHttpClient;
+use DateTimeImmutable;
 use GuzzleHttp\Psr7\Response;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class PlayReceiverTest extends TestCase
@@ -91,6 +94,52 @@ final class PlayReceiverTest extends TestCase
         } catch (SourceUnavailableException) {
             self::assertSame(['12:00:00 Smooth'], $this->all());
         }
+    }
+
+    #[Test]
+    public function it_skips_past_items_from_the_future(): void
+    {
+        $past = array_map(
+            static fn(string $time): PlayReport => new PlayReport('wxyz', 'test', "Old {$time}", startedAt: new DateTimeImmutable("2026-12-27 {$time} UTC"), isPast: true),
+            ['11:50:00', '17:00:00'],
+        );
+        $this->receiver->receive(new StationUpdate('wxyz', new PlayReport('wxyz', 'test', 'Now'), $past));
+
+        self::assertSame(['12:00:10 Now', '11:50:00 Old 11:50:00'], $this->all());
+        self::assertSame('Now', $this->history->nowPlaying('wxyz')?->title);
+    }
+
+    #[Test]
+    public function it_keeps_what_is_playing_when_that_was_also_played_before(): void
+    {
+        $past = array_map(
+            static fn(string $title, string $time): PlayReport => new PlayReport('wxyz', 'test', $title, startedAt: new DateTimeImmutable("2026-12-27 {$time} UTC"), isPast: true),
+            ['Ident', 'Song'],
+            ['11:50:00', '11:51:00'],
+        );
+        $this->receiver->receive(new StationUpdate('wxyz', new PlayReport('wxyz', 'test', 'Ident'), $past));
+
+        self::assertSame(['12:00:10 Ident', '11:51:00 Song', '11:50:00 Ident'], $this->all());
+        self::assertSame('Ident', $this->history->nowPlaying('wxyz')?->title);
+    }
+
+    /**
+     * @param list<string> $titles
+     */
+    #[Test]
+    #[TestWith([['One', 'Two', 'Three']], 'oldest first')]
+    #[TestWith([['Three', 'Two', 'One']], 'newest first')]
+    public function it_keeps_items_with_the_same_start_in_order(array $titles): void
+    {
+        $times = ['One' => '11:50:00', 'Two' => '11:55:00', 'Three' => '11:55:00'];
+        $past = array_map(
+            static fn(string $title): PlayReport => new PlayReport('wxyz', 'test', $title, startedAt: new DateTimeImmutable("2026-12-27 {$times[$title]} UTC"), isPast: true),
+            $titles,
+        );
+        $this->receiver->receive(new StationUpdate('wxyz', past: $past));
+        $this->receiver->receive(new StationUpdate('wxyz', past: array_reverse($past)));
+
+        self::assertSame(['11:55:00 Three', '11:55:00 Two', '11:50:00 One'], $this->all());
     }
 
     /**

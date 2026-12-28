@@ -22,7 +22,7 @@ final readonly class PlayReport
 {
     private const int LONGEST_ID = 190;
 
-    private const int LARGEST_PAYLOAD = 1_000_000;
+    private const int LARGEST_PAYLOAD = 250_000;
 
     private const float LONGEST_DURATION = 604_800.0;
 
@@ -68,11 +68,11 @@ final readonly class PlayReport
      * @param float|null $duration In seconds.
      * @param string|null $category The source's own word for the kind of item, such as "MUS".
      * @param string|null $sourcePlayId The source's ID for this one play. It must be different when the song is played again.
-     * @param string|null $sourceTrackId The source's ID for the song or file.
-     * @param string|null $payload The whole message as it was received, as UTF-8 text.
+     * @param string|null $sourceTrackId The source's ID for the song or file. IDs of more than 190 characters are left out.
+     * @param string|null $payload The whole message as it was received, as UTF-8 text. More than 250,000 bytes are not kept.
      * @param bool $isPast True for an entry from a history list, which is not playing any more.
      *
-     * @throws InvalidArgumentException when the station, source or title is empty, or an ID is too long
+     * @throws InvalidArgumentException when the title is empty, or the station or source is empty or too long
      */
     public function __construct(
         string $station,
@@ -92,10 +92,10 @@ final readonly class PlayReport
         ?string $payload = null,
         public bool $isPast = false,
     ) {
-        $this->station = $this->id('station', $station) ?? throw new InvalidArgumentException('The station is empty.');
-        $this->source = $this->id('source', $source) ?? throw new InvalidArgumentException('The source is empty.');
-        $this->sourcePlayId = $this->id('sourcePlayId', $sourcePlayId);
-        $this->sourceTrackId = $this->id('sourceTrackId', $sourceTrackId);
+        $this->station = $this->id($station) ?? throw new InvalidArgumentException('The station must be text of 1 to ' . self::LONGEST_ID . ' characters.');
+        $this->source = $this->id($source) ?? throw new InvalidArgumentException('The source must be text of 1 to ' . self::LONGEST_ID . ' characters.');
+        $this->sourcePlayId = $this->id($sourcePlayId);
+        $this->sourceTrackId = $this->id($sourceTrackId);
         $this->originalArtist = CleanText::from($artist) ?? '';
         $this->originalTitle = CleanText::from($title) ?? throw new InvalidArgumentException('The title is empty.');
         $names = PlayNames::from($this->originalArtist, $this->originalTitle);
@@ -112,15 +112,15 @@ final readonly class PlayReport
         $this->payload = $payload === '' || strlen($payload) > self::LARGEST_PAYLOAD ? null : $payload;
     }
 
-    private function id(string $name, ?string $value): ?string
+    /**
+     * Null when it cannot be one.
+     */
+    private function id(?string $value): ?string
     {
         $value = trim($value ?? '');
+        $isUsable = $value !== '' && mb_check_encoding($value, 'UTF-8') && mb_strlen($value) <= self::LONGEST_ID && ! str_contains($value, "\0");
 
-        if (mb_strlen($value) > self::LONGEST_ID || ! mb_check_encoding($value, 'UTF-8') || str_contains($value, "\0")) {
-            throw new InvalidArgumentException("{$name} must be text of at most " . self::LONGEST_ID . ' characters.');
-        }
-
-        return $value === '' ? null : $value;
+        return $isUsable ? $value : null;
     }
 
     /**

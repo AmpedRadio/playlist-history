@@ -316,6 +316,17 @@ final class PlaylistHistoryTest extends TestCase
     }
 
     #[Test]
+    public function it_forgets_the_song_of_an_item_that_is_not_one(): void
+    {
+        $play = $this->report('12:00:00', 'A - One', category: 'SPOT')->play;
+        $this->storage->save($play->withSong('song-1'));
+        $this->useRules(new HistoryConfig(typeRules: new TypeRules(categories: ['SPOT' => ItemType::Ad])));
+        $this->history->applyRules('wxyz');
+
+        self::assertSame([ItemType::Ad, null], [$this->storage->find($play->id)?->type, $this->storage->find($play->id)?->songId]);
+    }
+
+    #[Test]
     public function it_sorts_more_plays_than_fit_on_one_page(): void
     {
         for ($number = 0; $number < 501; $number++) {

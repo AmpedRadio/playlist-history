@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace AmpedRadio\PlaylistHistory\Tests;
 
+use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use AmpedRadio\PlaylistHistory\Exception\StorageException;
+use AmpedRadio\PlaylistHistory\Play\PlayReport;
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
 use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
 use AmpedRadio\PlaylistHistory\Storage\PlayStorageInterface;
 use AmpedRadio\PlaylistHistory\Storage\SqlPlayStorage;
@@ -12,6 +15,7 @@ use AmpedRadio\PlaylistHistory\Testing\PlayStorageTestCase;
 use Override;
 use PDO;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 
 /**
  * What has to work in every kind of database.
@@ -54,6 +58,67 @@ abstract class SqlPlayStorageTestCase extends PlayStorageTestCase
         $this->storage->lock('wxyz', static fn(): null => null);
         self::assertTrue($this->pdo->inTransaction());
         $this->pdo->rollBack();
+    }
+
+    #[Test]
+    public function it_keeps_nothing_of_failed_work_in_a_transaction_of_the_app(): void
+    {
+        $this->pdo->beginTransaction();
+
+        try {
+            $this->storage->lock('wxyz', function (): never {
+                new PlaylistHistory($this->storage)->record(new PlayReport('wxyz', 'test', 'A - One'));
+
+                throw new RuntimeException('It failed.');
+            });
+        } catch (RuntimeException) {
+            $this->pdo->commit();
+        }
+
+        self::assertNull($this->storage->latest('wxyz'));
+    }
+
+    #[Test]
+    public function it_sees_what_others_saved_after_the_transaction_of_the_app_began(): void
+    {
+        if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            self::markTestSkipped('SQLite refuses to write then, and does not show old rows.');
+        }
+
+        $history = new PlaylistHistory($this->storage);
+        $first = $history->record(new PlayReport('wxyz', 'test', 'A - One'))->play;
+        $other = new PDO(...$this->connection());
+        $otherHistory = new PlaylistHistory(new SqlPlayStorage($other, 'test_'));
+        $other->beginTransaction();
+        $count = $other->prepare('SELECT COUNT(*) FROM test_plays');
+        $count->execute();
+        self::assertSame('1', (string) $count->fetchColumn());
+
+        $history->record(new PlayReport('wxyz', 'test', 'B - Two'));
+        $history->correct($first->id, title: 'Corrected');
+
+        if (str_contains(print_r($this->pdo->getAttribute(PDO::ATTR_SERVER_VERSION), true), 'MariaDB')) {
+            // It asks to start the transaction again.
+            $this->expectException(StorageException::class);
+        }
+
+        self::assertFalse($otherHistory->record(new PlayReport('wxyz', 'test', 'B - Two'))->isNew);
+        $otherHistory->hide($first->id);
+        $other->commit();
+        $play = $this->storage->find($first->id);
+
+        self::assertSame('Corrected', $play?->title);
+        self::assertNotNull($play->hiddenAt);
+        self::assertCount(1, $history->recent('wxyz'));
+    }
+
+    #[Test]
+    public function it_refuses_a_connection_that_mixes_up_empty_text_and_missing_values(): void
+    {
+        $this->pdo->setAttribute(PDO::ATTR_ORACLE_NULLS, PDO::NULL_EMPTY_STRING);
+        $this->expectException(InvalidArgumentException::class);
+
+        new SqlPlayStorage($this->pdo);
     }
 
     #[Test]

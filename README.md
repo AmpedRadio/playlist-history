@@ -70,7 +70,7 @@ Report as often as you like. A report with the same artist and title as the last
 
 Several sources can report the same station. One that runs behind, as streams do, may still name the last song for up to `startTolerance` after the next one started.
 
-Reports may be late. When you read a history list, set `isPast: true` and pass `startedAt`, and each play goes in its place.
+Reports may be late. When you read a history list, set `isPast: true` and pass `startedAt`, and each play goes in its place. Record the newest item first. A past item without a usable start, such as one in the future, throws an `UnusableTimeException`. `PlayReceiver` does all of this for you, and skips such items.
 
 ### Several sources for one station
 
@@ -92,7 +92,7 @@ Use the names in `$play->source`. Sources that are not in the list come last.
 
 ### Times
 
-All times are saved and returned in UTC. `startIsEstimated` is true when the source did not say when an item started. `endIsEstimated` is true when the end was worked out from the next item or the length. Call `$history->stop('wxyz')` when a source says that it stopped. An item that a source keeps naming for `quietAfter` past its length, or for more than a day, is no longer playing.
+All times are saved and returned in UTC. `startIsEstimated` is true when the source did not say when an item started. `endIsEstimated` is true when the end was worked out from the next item or the length. Two plays never overlap: when an item starts before the reported end of the last one, that end is moved and marked as estimated. A silence is not counted as playing when the length is known, or when the item was named for a while. An item that was named only once, without a length, ends after `quietAfter` at the latest. Call `$history->stop('wxyz')` when a source says that it stopped. An item that a source keeps naming for `quietAfter` past its length, or for more than a day, is no longer playing.
 
 To show and search by the station's own clock, set its time zone:
 
@@ -249,7 +249,13 @@ Sources cannot change the details of a corrected play. `originalArtist` and `ori
 
 ### Original messages
 
-Pass the whole message as `payload` to be able to read it again later. Call `$history->cleanUp()` once a day to remove those older than `payloadDays`, which is 30 by default.
+Pass the whole message as `payload` to be able to read it again later. Messages of more than 250,000 bytes are not kept. Call `$history->cleanUp()` once a day to remove those older than `payloadDays`, which is 30 by default.
+
+### Your own transactions
+
+When your app has its own transaction open, the history joins it, and is kept or undone together with your work.
+
+MariaDB may then throw a `StorageException` when another process saved something in between. Start your transaction again.
 
 ### Your own storage
 

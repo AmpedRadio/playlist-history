@@ -39,8 +39,8 @@ final class CsvExportTest extends TestCase
         $this->play('2026-12-26 05:59:59', 'Too - Early');
         $this->play('2026-12-26 06:00:00', 'Beyoncé - Halo', album: 'I Am…', duration: 261.0);
         $this->play('2026-12-26 06:04:21', 'Buy a car', type: ItemType::Ad, duration: 30.0);
-        $this->play('2026-12-26 06:04:51', 'Santana - Smooth, "Live"', isrc: 'USAR19900033');
-        $this->play('2026-12-27 12:00:00', 'Dido - Thank You');
+        $this->play('2026-12-26 06:04:51', 'Santana - Smooth, "Live"', duration: 107_709.0, isrc: 'USAR19900033');
+        $this->play('2026-12-27 12:00:00', 'Dido - Thank You', duration: 64_800.0);
         $this->play('2026-12-28 06:00:00', 'Too - Late');
 
         self::assertSame(implode("\r\n", [

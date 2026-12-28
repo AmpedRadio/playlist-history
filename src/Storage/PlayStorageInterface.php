@@ -70,6 +70,15 @@ interface PlayStorageInterface
     public function next(string $station, DateTimeImmutable $after): ?Play;
 
     /**
+     * The plays that started from the first time up to and including the last, the oldest first. At most 500.
+     *
+     * @return list<Play>
+     *
+     * @throws StorageException
+     */
+    public function between(string $station, DateTimeImmutable $first, DateTimeImmutable $last): array;
+
+    /**
      * @throws InvalidArgumentException when `olderThan` is not a play of this station
      * @throws StorageException
      */

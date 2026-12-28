@@ -7,6 +7,7 @@ namespace AmpedRadio\PlaylistHistory\Receiver;
 use AmpedRadio\PlaylistHistory\Exception\SourceUnavailableException;
 use AmpedRadio\PlaylistHistory\Exception\StorageException;
 use AmpedRadio\PlaylistHistory\Exception\UnreadableMessageException;
+use AmpedRadio\PlaylistHistory\Exception\UnusableTimeException;
 use AmpedRadio\PlaylistHistory\Play\PlayReport;
 use AmpedRadio\PlaylistHistory\Play\RecordedPlay;
 use AmpedRadio\PlaylistHistory\PlaylistHistory;
@@ -30,6 +31,7 @@ final readonly class PlayReceiver
      * @return list<RecordedPlay> The new plays, the current one first. Empty when nothing changed.
      *
      * @throws StorageException
+     * @throws UnusableTimeException when the current item is marked as past, and has no usable start
      */
     public function receive(StationUpdate $update): array
     {
@@ -60,6 +62,7 @@ final readonly class PlayReceiver
      * @throws SourceUnavailableException
      * @throws UnreadableMessageException
      * @throws StorageException
+     * @throws UnusableTimeException when the current item is marked as past, and has no usable start
      */
     public function poll(string $station, SourceInterface $source): array
     {
@@ -75,9 +78,37 @@ final readonly class PlayReceiver
      */
     private function add(array $reports): array
     {
-        return array_values(array_filter(
-            array_map($this->history->record(...), $reports),
-            static fn(RecordedPlay $recorded): bool => $recorded->isNew,
-        ));
+        $new = [];
+
+        foreach ($this->newestFirst($reports) as $report) {
+            try {
+                $recorded = $this->history->record($report);
+            } catch (UnusableTimeException) {
+                // The clock of the service is wrong. There is no telling where this item belongs.
+                continue;
+            }
+
+            if ($recorded->isNew) {
+                $new[] = $recorded;
+            }
+        }
+
+        return $new;
+    }
+
+    /**
+     * Services send their list in either order. Of items with the same start, the one that was played first comes first.
+     *
+     * @param list<PlayReport> $reports
+     *
+     * @return list<PlayReport>
+     */
+    private function newestFirst(array $reports): array
+    {
+        $isOldestFirst = $reports !== [] && array_first($reports)->startedAt < array_last($reports)->startedAt;
+        $reports = $isOldestFirst ? $reports : array_reverse($reports);
+        usort($reports, static fn(PlayReport $a, PlayReport $b): int => $b->startedAt <=> $a->startedAt);
+
+        return $reports;
     }
 }

@@ -109,6 +109,19 @@ abstract class PlayStorageTestCase extends TestCase
     }
 
     #[Test]
+    public function it_finds_the_plays_between_two_times(): void
+    {
+        foreach (['d' => '12:03:00.001', 'c' => '12:03:00', 'b' => '12:01:00', 'a' => '12:00:59.999'] as $id => $time) {
+            $this->storage->save($this->play($id, $time)->hiddenAt($this->time('13:00:00')));
+        }
+
+        $this->storage->save($this->play('other', '12:02:00', station: 'WXYZ'));
+
+        self::assertSame(['b', 'c'], array_column($this->storage->between('wxyz', $this->time('12:01:00'), $this->time('12:03:00')), 'id'));
+        self::assertSame([], $this->storage->between('wxyz', $this->time('12:04:00'), $this->time('12:05:00')));
+    }
+
+    #[Test]
     public function it_finds_a_play_by_the_id_from_its_source(): void
     {
         $this->storage->save($this->play('old', '12:00:00', sourcePlayId: '7'));
