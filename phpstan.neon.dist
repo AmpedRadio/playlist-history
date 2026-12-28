@@ -7,6 +7,7 @@ includes:
 parameters:
     level: max
     paths:
+        - examples
         - src
         - tests
     checkMissingOverrideMethodAttribute: true

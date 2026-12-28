@@ -2,6 +2,12 @@
 
 Notable changes to this project are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- A guide and a working example that put the current song and the songs of each day on a website.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

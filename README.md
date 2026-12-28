@@ -50,6 +50,8 @@ $history->recent('wxyz', limit: 10);
 
 A report can say more, such as `artist`, `type`, `startedAt`, `duration`, `album`, `isrc` and the source's own IDs. The more it says, the better the history.
 
+To show this on a station's website, follow [Put it on your website](docs/website.md). It comes with a working example.
+
 ### Receiving plays
 
 `PlayReceiver` records what a service says, along with anything that was missed since the last time:
