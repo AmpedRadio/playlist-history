@@ -282,9 +282,14 @@ final class SqlPlayStorage implements PlayStorageInterface
             array_push($values, $this->time($last->startedAt), $this->time($last->startedAt), $last->id);
         }
 
-        foreach ($query->words() as $word) {
-            $where[] = "search_text LIKE ? ESCAPE '!'";
-            $values[] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word) . '%';
+        $words = $query->words();
+
+        if ($words !== []) {
+            $hasWords = implode(' AND ', array_fill(0, count($words), "search_text LIKE ? ESCAPE '!'"));
+            $isSong = $query->songIds === [] ? '' : ' OR (corrected_at IS NULL AND song_id IN (' . implode(', ', array_fill(0, count($query->songIds), '?')) . '))';
+            $where[] = "(({$hasWords}){$isSong})";
+            $patterns = array_map(static fn(string $word): string => '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word) . '%', $words);
+            array_push($values, ...$patterns, ...$query->songIds);
         }
 
         return PlayPage::from($this->select(implode(' AND ', $where), $values, limit: $query->limit + 1), $query->limit);

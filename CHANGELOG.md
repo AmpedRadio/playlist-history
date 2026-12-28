@@ -2,6 +2,14 @@
 
 Notable changes to this project are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- A search also finds plays by the names that Song Library has for their song, such as those that were corrected there.
+- **Breaking:** the `search()` of your own `PlayStorageInterface` has to use the `songIds` of a `PlayQuery`. `PlayStorageTestCase` checks this.
+- Song Library 0.3 is needed, when you use it.
+
 ## [0.1.0] - 2026-12-28
 
 The first release. Settings and class names can still change before 1.0.

@@ -79,6 +79,9 @@ interface PlayStorageInterface
     public function between(string $station, DateTimeImmutable $first, DateTimeImmutable $last): array;
 
     /**
+     * With a text, a play is found when its names have all of the words, or when it was not corrected and its song is
+     * one of the `songIds`. Without a text, those make no difference.
+     *
      * @throws InvalidArgumentException when `olderThan` is not a play of this station
      * @throws StorageException
      */
