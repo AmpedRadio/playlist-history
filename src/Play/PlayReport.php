@@ -6,7 +6,6 @@ namespace AmpedRadio\PlaylistHistory\Play;
 
 use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use AmpedRadio\TrackMetadata\Name\IsrcParser;
-use AmpedRadio\TrackMetadata\Name\TrackNameParser;
 use DateTimeImmutable;
 
 /**
@@ -99,10 +98,9 @@ final readonly class PlayReport
         $this->sourceTrackId = $this->id('sourceTrackId', $sourceTrackId);
         $this->originalArtist = CleanText::from($artist) ?? '';
         $this->originalTitle = CleanText::from($title) ?? throw new InvalidArgumentException('The title is empty.');
-        $split = new TrackNameParser()->splitTitle($this->originalTitle);
-        $isSplit = $this->originalArtist === '' && $split->artist !== null;
-        $this->artist = $isSplit ? $split->artist : ($this->originalArtist === '' ? null : $this->originalArtist);
-        $this->title = $isSplit ? $split->title ?? $this->originalTitle : $this->originalTitle;
+        $names = PlayNames::from($this->originalArtist, $this->originalTitle);
+        $this->artist = $names->artist;
+        $this->title = $names->title;
         $this->startedAt = $this->time($startedAt);
         $this->endedAt = $this->time($endedAt);
         $this->duration = $duration > 0.0 && $duration <= self::LONGEST_DURATION ? round($duration, 3) : null;

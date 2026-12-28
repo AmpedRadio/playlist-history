@@ -295,9 +295,9 @@ final class PlaylistHistoryTest extends TestCase
 
         $this->useRules(new HistoryConfig(typeRules: new TypeRules(['k7' => ItemType::Ad])));
 
-        self::assertSame(1, $this->history->applyTypeRules('wxyz', new DateTimeImmutable('2026-12-27 12:03:00 UTC')));
-        self::assertSame(1, $this->history->applyTypeRules('wxyz'));
-        self::assertSame(0, $this->history->applyTypeRules('wxyz'));
+        self::assertSame(1, $this->history->applyRules('wxyz', new DateTimeImmutable('2026-12-27 12:03:00 UTC')));
+        self::assertSame(1, $this->history->applyRules('wxyz'));
+        self::assertSame(0, $this->history->applyRules('wxyz'));
         self::assertSame(['12:09:00 D - Four', '12:06:00 C - Three'], $this->list());
         self::assertSame(ItemType::Ad, $this->history->categories('wxyz', $noon)[0]->type);
     }
@@ -309,7 +309,7 @@ final class PlaylistHistoryTest extends TestCase
         $this->report('12:00:10', 'A - One');
         $this->useRules(new HistoryConfig(typeRules: new TypeRules(titles: ['JINGLE -*' => ItemType::Jingle])));
 
-        self::assertSame(1, $this->history->applyTypeRules('wxyz'));
+        self::assertSame(1, $this->history->applyRules('wxyz'));
         self::assertSame(['12:00:10 A - One'], $this->list());
         self::assertSame(ItemType::Jingle, $this->report('12:03:00', 'JINGLE - Summer 05')->play->type);
     }
@@ -323,7 +323,7 @@ final class PlaylistHistoryTest extends TestCase
 
         $this->useRules(new HistoryConfig(typeRules: new TypeRules(['K7' => ItemType::Ad])));
 
-        self::assertSame(501, $this->history->applyTypeRules('wxyz'));
+        self::assertSame(501, $this->history->applyRules('wxyz'));
     }
 
     #[Test]
@@ -400,6 +400,46 @@ final class PlaylistHistoryTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         new HistoryConfig($quietAfter, $startTolerance, $payloadDays);
+    }
+
+    #[Test]
+    public function it_reads_titles_the_way_a_station_writes_them(): void
+    {
+        $history = new PlaylistHistory($this->storage, new HistoryConfig(stationTitleFormats: [
+            'wxyz' => ['Deep Disco - {title}', '{title} | FM4'],
+        ]), $this->clock);
+        $names = [];
+
+        foreach ([
+            new PlayReport('wxyz', 'test', 'Deep Disco - Nando Fortunato - Nobody'),
+            new PlayReport('wxyz', 'test', 'BEX - Bounce | FM4'),
+            new PlayReport('wxyz', 'test', 'Santana - Smooth'),
+            // Some sources split it at the wrong place themselves.
+            new PlayReport('wxyz', 'test', 'Robyn - Honey', artist: 'Deep Disco'),
+            new PlayReport('other', 'test', 'Deep Disco - Smooth'),
+        ] as $report) {
+            $play = $history->record($report)->play;
+            $names[] = [$play->artist, $play->title];
+            self::assertSame([$report->originalArtist, $report->originalTitle], [$play->originalArtist, $play->originalTitle]);
+            self::assertFalse($history->record($report)->isNew);
+        }
+
+        self::assertSame([['Nando Fortunato', 'Nobody'], ['BEX', 'Bounce'], ['Santana', 'Smooth'], ['Robyn', 'Honey'], ['Deep Disco', 'Smooth']], $names);
+    }
+
+    #[Test]
+    public function it_applies_new_title_formats_to_the_history(): void
+    {
+        $play = $this->report('12:00:00', 'Deep Disco - Robyn - Honey')->play;
+        $corrected = $this->report('12:05:00', 'Deep Disco - Santanna - Smooth')->play;
+        $this->history->correct($corrected->id, artist: 'Santana', title: 'Smooth!');
+        $this->report('12:10:00', 'A - One');
+        $history = new PlaylistHistory($this->storage, new HistoryConfig(stationTitleFormats: ['wxyz' => ['Deep Disco - {artist} - {title}']]), $this->clock);
+
+        self::assertSame(1, $history->applyRules('wxyz'));
+        self::assertSame(['12:10:00 A - One', '12:05:00 Santana - Smooth!', '12:00:00 Robyn - Honey'], $this->list());
+        self::assertSame('Deep Disco - Robyn - Honey', $this->storage->find($play->id)?->originalTitle);
+        self::assertSame(0, $history->applyRules('wxyz'));
     }
 
     private function useRules(HistoryConfig $config): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmpedRadio\PlaylistHistory\Play;
 
+use AmpedRadio\PlaylistHistory\Config\TitleFormat;
 use AmpedRadio\PlaylistHistory\Config\TypeRules;
 use DateTimeImmutable;
 use NoDiscard;
@@ -92,6 +93,21 @@ final readonly class Play
         }
 
         return clone($this, $changes);
+    }
+
+    /**
+     * Takes the names from the original text again, unless a person corrected the play.
+     *
+     * @param list<TitleFormat> $formats How the station writes its titles.
+     */
+    #[NoDiscard]
+    public function namedBy(array $formats): self
+    {
+        $names = PlayNames::from($this->originalArtist, $this->originalTitle, $formats);
+
+        return $this->correctedAt !== null || [$names->artist, $names->title] === [$this->artist, $this->title]
+            ? $this
+            : clone($this, ['artist' => $names->artist, 'title' => $names->title, 'songId' => null]);
     }
 
     #[NoDiscard]
