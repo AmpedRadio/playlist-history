@@ -127,6 +127,12 @@ final readonly class Play
         ]);
     }
 
+    #[NoDiscard]
+    public function continuing(): self
+    {
+        return clone($this, ['endedAt' => null, 'endIsEstimated' => false]);
+    }
+
     /**
      * Null leaves a value as it is, and empty text removes it. The title cannot be removed.
      */

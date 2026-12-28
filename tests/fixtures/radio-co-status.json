@@ -1,0 +1,17 @@
+{
+  "status": "online",
+  "source": {"type": "automated", "collaborator": null, "relay": null},
+  "collaborators": [],
+  "relays": [],
+  "current_track": {
+    "title": "Santana - Smooth",
+    "start_time": "2026-12-27T12:00:00+00:00",
+    "artwork_url": "https://images.example.com/100x100.jpg",
+    "artwork_url_large": "https://images.example.com/600x600.jpg"
+  },
+  "history": [{"title": "Santana - Smooth"}, {"title": "Dido - Thank You"}],
+  "logo_url": "https://images.example.com/logo.png",
+  "streaming_hostname": "stream.radio.co",
+  "outputs": [{"name": "listen", "format": "MP3", "bitrate": 128}],
+  "accepting_requests": false
+}

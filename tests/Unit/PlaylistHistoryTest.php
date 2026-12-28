@@ -228,6 +228,35 @@ final class PlaylistHistoryTest extends TestCase
     }
 
     #[Test]
+    public function it_goes_on_with_the_same_item_after_a_stop(): void
+    {
+        $first = $this->report('12:00:00', 'A - One');
+        $this->clock->set('12:01:00');
+        $this->history->stop('wxyz');
+        self::assertNull($this->history->nowPlaying('wxyz'));
+
+        $second = $this->report('12:01:15', 'A - One');
+
+        self::assertSame($first->play->id, $second->play->id);
+        self::assertSame($first->play->id, $this->history->nowPlaying('wxyz')?->id);
+        self::assertNull($second->play->endedAt);
+    }
+
+    #[Test]
+    public function it_does_not_believe_that_an_item_goes_on_long_after_its_length(): void
+    {
+        $this->report('12:00:00', 'A - One', startedAt: '12:00:00', duration: 200.0, sourcePlayId: '7');
+        $this->report('12:10:00', 'A - One', startedAt: '12:00:00', duration: 200.0, sourcePlayId: '7');
+        self::assertNotNull($this->history->nowPlaying('wxyz'));
+
+        foreach (['12:18:00', '12:25:00', '12:40:00'] as $now) {
+            self::assertFalse($this->report($now, 'A - One', startedAt: '12:00:00', duration: 200.0, sourcePlayId: '7')->isNew);
+        }
+
+        self::assertNull($this->history->nowPlaying('wxyz'));
+    }
+
+    #[Test]
     public function it_sorts_by_category_and_length(): void
     {
         self::assertSame(ItemType::Ad, $this->report('12:00:00', 'Buy a car', category: 'Commercial')->play->type);

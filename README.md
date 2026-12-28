@@ -5,7 +5,7 @@ Records what a radio station or stream plays, and keeps a playlist history with 
 
 > Early development: there is no release yet, and settings and class names can still change.
 
-It records plays you pass to it. Receiving them from automation systems and streaming services, a song library and exports are planned.
+It understands [AzuraCast and Radio.co](docs/README.md), and records plays you pass to it from anywhere else. More sources, a song library and exports are planned.
 
 Many sources only send text such as "Artist - Title". [Track Metadata](https://github.com/AmpedRadio/track-metadata) splits and cleans it, and will later fill in what is missing, such as the album, artwork and links. The original text is always kept.
 
@@ -44,6 +44,22 @@ $history->recent('wxyz', limit: 10);
 
 A report can say more, such as `artist`, `type`, `startedAt`, `duration`, `album`, `isrc` and the source's own IDs. The more it says, the better the history.
 
+### Receiving plays
+
+`PlayReceiver` records what a service says, along with anything that was missed since the last time:
+
+```php
+$receiver = new PlayReceiver($history);
+
+// A service that sends a message when something changes
+$receiver->receive(new AzuraCastReader()->read('wxyz', $requestBody));
+
+// A service that has to be asked, about every 15 seconds
+$receiver->poll('wxyz', new RadioCoSource('s7ee52dd88'));
+```
+
+[docs](docs/README.md) has a page for each source, with how to set it up, what its messages look like and what is read from them. To add your own, implement `MessageReaderInterface` or `SourceInterface`.
+
 ### What counts as a new play
 
 Report as often as you like. A report with the same artist and title as the last play extends it, and fills in details that were missing. It is a new play when:
@@ -58,7 +74,7 @@ Reports may be late. When you read a history list, set `isPast: true` and pass `
 
 ### Times
 
-All times are in UTC. `startIsEstimated` is true when the source did not say when an item started. `endIsEstimated` is true when the end was worked out from the next item or the length. Call `$history->stop('wxyz')` when a source says that it stopped.
+All times are in UTC. `startIsEstimated` is true when the source did not say when an item started. `endIsEstimated` is true when the end was worked out from the next item or the length. Call `$history->stop('wxyz')` when a source says that it stopped. An item that a source keeps naming for `quietAfter` past its length, or for more than a day, is no longer playing.
 
 ### Songs, ads, jingles and talk
 

@@ -18,6 +18,9 @@ final readonly class PlayMatcher
     /** A source's play IDs can start over some day. */
     private const float SAME_ID_WITHIN = 86_400.0;
 
+    /** Nothing plays for more than a day, unless its length says so. */
+    private const float LONGEST_PLAY = 86_400.0;
+
     public function __construct(
         private HistoryConfig $config,
     ) {}
@@ -67,6 +70,14 @@ final readonly class PlayMatcher
         $lastSign = UtcTime::latest($play->lastSeenAt, $play->expectedEnd() ?? $play->lastSeenAt);
 
         return UtcTime::between($lastSign, $now) > $this->config->quietAfter;
+    }
+
+    /**
+     * Whether a source keeps naming an item that must have ended long ago. Some do that when they stop working.
+     */
+    public function isStuck(Play $play, DateTimeImmutable $now): bool
+    {
+        return UtcTime::between($play->startedAt, $now) > ($play->duration ?? self::LONGEST_PLAY) + $this->config->quietAfter;
     }
 
     /**
