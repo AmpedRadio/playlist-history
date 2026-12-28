@@ -33,6 +33,7 @@ final readonly class AzuraCastReader implements MessageReaderInterface
             current: $isOffAir ? null : $this->report($station, $data->get('now_playing'), $message),
             past: $data->get('song_history')->map(fn(JsonData $item): ?PlayReport => $this->report($station, $item)),
             isOffAir: $isOffAir,
+            source: self::NAME,
         );
     }
 

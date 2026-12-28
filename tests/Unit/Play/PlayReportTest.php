@@ -46,13 +46,26 @@ final class PlayReportTest extends TestCase
             startedAt: new DateTimeImmutable('1970-01-01 UTC'),
             duration: NAN,
             isrc: 'none',
-            payload: str_repeat('x', 1_000_001),
+            payload: str_repeat('x', 250_001),
         );
 
         self::assertSame(500, mb_strlen($report->title));
         self::assertSame([null, null, null, null], [$report->startedAt, $report->duration, $report->isrc, $report->payload]);
         self::assertNull(new PlayReport('wxyz', 'test', 'Song', duration: -1.0)->duration);
         self::assertSame('a?', new PlayReport('wxyz', 'test', 'Song', payload: "a\xFF\0")->payload);
+    }
+
+    #[Test]
+    #[TestWith(["a\0b"])]
+    #[TestWith(["a\xFF"])]
+    #[TestWith(['too long'])]
+    public function it_leaves_out_an_id_that_can_not_be_saved(string $id): void
+    {
+        $id = $id === 'too long' ? str_repeat('é', 191) : $id;
+        $report = new PlayReport('wxyz', 'test', 'Song', sourcePlayId: $id, sourceTrackId: $id);
+
+        self::assertSame([null, null], [$report->sourcePlayId, $report->sourceTrackId]);
+        self::assertSame(str_repeat('é', 190), new PlayReport('wxyz', 'test', 'Song', sourceTrackId: str_repeat('é', 190))->sourceTrackId);
     }
 
     #[Test]

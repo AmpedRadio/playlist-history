@@ -67,6 +67,12 @@ final class MemoryPlayStorage implements PlayStorageInterface
     }
 
     #[Override]
+    public function between(string $station, DateTimeImmutable $first, DateTimeImmutable $last): array
+    {
+        return array_slice(array_reverse($this->newestFirst($station, static fn(Play $play): bool => $play->startedAt >= $first && $play->startedAt <= $last)), 0, 500);
+    }
+
+    #[Override]
     public function search(PlayQuery $query): PlayPage
     {
         $last = $query->olderThan === null ? null : $this->find($query->olderThan);

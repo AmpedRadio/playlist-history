@@ -29,26 +29,32 @@ use Throwable;
  *
  * Times are stored in UTC. MySQL connections must use the "utf8mb4" character set.
  */
-final readonly class SqlPlayStorage implements PlayStorageInterface
+final class SqlPlayStorage implements PlayStorageInterface
 {
     private const array COLUMNS = [
         'id', 'station', 'source', 'artist', 'title', 'original_artist', 'original_title', 'started_at', 'last_seen_at',
         'type', 'reported_type', 'start_is_estimated', 'ended_at', 'end_is_estimated', 'duration_ms', 'album', 'label', 'isrc', 'category',
-        'source_play_id', 'source_track_id', 'song_id', 'corrected_at', 'hidden_at', 'payload', 'search_text',
+        'source_play_id', 'source_track_id', 'song_id', 'corrected_at', 'hidden_at', 'payload',
     ];
 
     private const string TIME_FORMAT = 'Y-m-d H:i:s.v';
 
-    private string $driver;
+    private readonly string $driver;
+
+    /** True while MySQL would show old rows, because your transaction began before we had the lock. */
+    private bool $mayReadOldRows = false;
+
+    /** How many `lock()` calls are inside each other. */
+    private int $depth = 0;
 
     /**
      * @param string $prefix What the names of the tables start with.
      *
-     * @throws InvalidArgumentException when the database is not supported, or the prefix is not a plain word
+     * @throws InvalidArgumentException when the database or a setting of the connection is not supported, or the prefix is not a plain word
      */
     public function __construct(
-        private PDO $pdo,
-        private string $prefix = 'playlist_',
+        private readonly PDO $pdo,
+        private readonly string $prefix = 'playlist_',
     ) {
         $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
 
@@ -58,6 +64,10 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
 
         if ($pdo->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION) {
             throw new InvalidArgumentException('Set PDO::ATTR_ERRMODE to PDO::ERRMODE_EXCEPTION, or errors would go unnoticed.');
+        }
+
+        if ($pdo->getAttribute(PDO::ATTR_ORACLE_NULLS) !== PDO::NULL_NATURAL) {
+            throw new InvalidArgumentException('Leave PDO::ATTR_ORACLE_NULLS at PDO::NULL_NATURAL, or empty text and missing values would be mixed up.');
         }
 
         // It becomes part of the SQL.
@@ -107,11 +117,13 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
                     corrected_at {$time} NULL,
                     hidden_at {$time} NULL,
                     payload {$payload} NULL,
+                    has_payload SMALLINT NOT NULL,
                     search_text TEXT NOT NULL
                 ){$options}
                 SQL,
             "CREATE INDEX {$this->prefix}plays_time ON {$this->prefix}plays (station, started_at, id)",
             "CREATE INDEX {$this->prefix}plays_source ON {$this->prefix}plays (station, source, source_play_id)",
+            "CREATE INDEX {$this->prefix}plays_payload ON {$this->prefix}plays (has_payload, started_at)",
             "CREATE INDEX {$this->prefix}plays_song ON {$this->prefix}plays (song_id)",
             <<<SQL
                 CREATE TABLE {$this->prefix}stations (
@@ -127,34 +139,43 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
     {
         // Your app may have started a transaction already. The work is then kept or undone together with yours.
         $isOwn = ! $this->pdo->inTransaction();
+        // MySQL forgets the first savepoint when another gets the same name.
+        $savepoint = 'playlist_history_' . ++$this->depth;
+        $mayReadOldRows = $this->mayReadOldRows;
 
         try {
             if ($isOwn) {
                 $this->pdo->beginTransaction();
+            } else {
+                $this->pdo->exec("SAVEPOINT {$savepoint}");
             }
 
             // Writing the row makes others wait for it until the transaction ends, in all of these databases.
             $this->upsert('stations', 'station', ['station' => $station, 'locked_at' => gmdate('Y-m-d H:i:s')]);
+            $this->mayReadOldRows = $mayReadOldRows || (! $isOwn && $this->driver === 'mysql');
             $result = $work();
 
             if ($isOwn) {
                 $this->pdo->commit();
+            } else {
+                $this->pdo->exec("RELEASE SAVEPOINT {$savepoint}");
             }
 
             return $result;
         } catch (Throwable $exception) {
-            if ($isOwn && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
+            $this->undo($isOwn, $savepoint);
 
             throw $exception instanceof PDOException ? $this->failure($exception) : $exception;
+        } finally {
+            $this->mayReadOldRows = $mayReadOldRows;
+            $this->depth--;
         }
     }
 
     #[Override]
     public function save(Play $play): void
     {
-        $this->upsert('plays', 'id', array_combine(self::COLUMNS, [
+        $this->upsert('plays', 'id', array_combine([...self::COLUMNS, 'has_payload', 'search_text'], [
             $play->id,
             $play->station,
             $play->source,
@@ -180,6 +201,7 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
             $this->time($play->correctedAt),
             $this->time($play->hiddenAt),
             $play->payload,
+            (int) ($play->payload !== null),
             PlainText::from("{$play->artist} {$play->title}"),
         ]));
     }
@@ -208,6 +230,12 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
     public function next(string $station, DateTimeImmutable $after): ?Play
     {
         return array_first($this->select('station = ? AND started_at > ?', [$station, $this->time($after)], direction: 'ASC'));
+    }
+
+    #[Override]
+    public function between(string $station, DateTimeImmutable $first, DateTimeImmutable $last): array
+    {
+        return $this->select('station = ? AND started_at >= ? AND started_at <= ?', [$station, $this->time($first), $this->time($last)], direction: 'ASC', limit: 500);
     }
 
     #[Override]
@@ -281,7 +309,20 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
     #[Override]
     public function forgetPayloads(DateTimeImmutable $before): int
     {
-        return $this->run("UPDATE {$this->prefix}plays SET payload = NULL WHERE payload IS NOT NULL AND started_at < ?", [$this->time($before)])->rowCount();
+        return $this->run("UPDATE {$this->prefix}plays SET payload = NULL, has_payload = 0 WHERE has_payload = 1 AND started_at < ?", [$this->time($before)])->rowCount();
+    }
+
+    private function undo(bool $isOwn, string $savepoint): void
+    {
+        try {
+            if ($isOwn && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            } elseif (! $isOwn) {
+                $this->pdo->exec("ROLLBACK TO SAVEPOINT {$savepoint}");
+            }
+        } catch (PDOException) {
+            // The database already undid everything, such as after a deadlock. The first error says more.
+        }
     }
 
     /**
@@ -311,9 +352,14 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
      */
     private function select(string $where, array $values, string $direction = 'DESC', int $limit = 1): array
     {
-        $columns = implode(', ', self::COLUMNS);
+        // PostgreSQL writes times the way the connection is set to, such as "27/12/2026".
+        $columns = implode(', ', array_map(
+            fn(string $column): string => $this->driver === 'pgsql' && str_ends_with($column, '_at') ? "to_char({$column}, 'YYYY-MM-DD HH24:MI:SS.MS')" : $column,
+            self::COLUMNS,
+        ));
+        $lock = $this->mayReadOldRows ? ' FOR UPDATE' : '';
         $statement = $this->run(
-            "SELECT {$columns} FROM {$this->prefix}plays WHERE {$where} ORDER BY started_at {$direction}, id {$direction} LIMIT {$limit}",
+            "SELECT {$columns} FROM {$this->prefix}plays WHERE {$where} ORDER BY started_at {$direction}, id {$direction} LIMIT {$limit}{$lock}",
             $values,
         );
 
@@ -388,9 +434,6 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
     }
 
     /**
-     * @return ($time is null ? null : string)
-     */
-    /**
      * Only for what listeners get to see. A jingle is short by nature, and what is playing now has no end yet.
      */
     private function playedAtLeast(float $seconds): string
@@ -405,6 +448,9 @@ final readonly class SqlPlayStorage implements PlayStorageInterface
         return sprintf('(ended_at IS NULL OR type NOT IN (%s) OR %s >= %d)', $types, $milliseconds, (int) round($seconds * 1000));
     }
 
+    /**
+     * @return ($time is null ? null : string)
+     */
     private function time(?DateTimeImmutable $time): ?string
     {
         return $time?->setTimezone(new DateTimeZone('UTC'))->format(self::TIME_FORMAT);

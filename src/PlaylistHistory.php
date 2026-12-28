@@ -7,6 +7,7 @@ namespace AmpedRadio\PlaylistHistory;
 use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
 use AmpedRadio\PlaylistHistory\Exception\PlayNotFoundException;
 use AmpedRadio\PlaylistHistory\Exception\StorageException;
+use AmpedRadio\PlaylistHistory\Exception\UnusableTimeException;
 use AmpedRadio\PlaylistHistory\Play\ItemType;
 use AmpedRadio\PlaylistHistory\Play\LocalTime;
 use AmpedRadio\PlaylistHistory\Play\Play;
@@ -42,6 +43,9 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class PlaylistHistory
 {
+    /** Original messages can be large, so this is less than a search allows. */
+    private const int PAGE = 100;
+
     private PlayMatcher $matcher;
 
     /**
@@ -65,6 +69,7 @@ final readonly class PlaylistHistory
      *
      * The play is saved before the song library is used. If that fails, the next report or `linkSongs()` tries again.
      *
+     * @throws UnusableTimeException when a past item has no start time, or one in the future
      * @throws StorageException
      */
     public function record(PlayReport $report): RecordedPlay
@@ -73,6 +78,11 @@ final readonly class PlaylistHistory
             $now = $this->now();
             // A start in the future is a wrong clock or time zone.
             $startedAt = $report->startedAt !== null && $report->startedAt <= UtcTime::add($now, $this->config->startTolerance) ? $report->startedAt : null;
+
+            if ($startedAt === null && $report->isPast) {
+                throw new UnusableTimeException("\"{$report->originalTitle}\" is a past item, but has no start time or one in the future.");
+            }
+
             $previous = $this->storage->latest($report->station, $startedAt);
             $next = $startedAt === null ? null : $this->storage->next($report->station, $startedAt);
             $known = $this->known($report, $startedAt, $now, $previous, $next);
@@ -80,7 +90,7 @@ final readonly class PlaylistHistory
 
             if ($known === null) {
                 $at = $startedAt ?? $now;
-                $neighbors = array_filter([$previous, $next]);
+                $neighbors = $this->nearestFirst([$previous, $next], $at);
                 $covering = array_find($neighbors, fn(Play $play): bool => $this->matcher->isCovering($play, $report->source, $at));
 
                 if ($covering !== null) {
@@ -91,7 +101,7 @@ final readonly class PlaylistHistory
             }
 
             if ($known === null) {
-                return new RecordedPlay($this->add($report, $startedAt, $now, $previous, $next), isNew: true);
+                return new RecordedPlay($this->add($report, $startedAt, $now, $previous), isNew: true);
             }
 
             if ($this->config->sourceRankingFor($report->station)->isBetter($report->source, $known->source)) {
@@ -117,8 +127,10 @@ final readonly class PlaylistHistory
     {
         return $this->storage->lock($station, function () use ($station, $at, $source): ?Play {
             $play = $this->storage->latest($station);
+            $end = UtcTime::from($at ?? $this->now());
 
-            if ($play === null || $play->endedAt !== null) {
+            // A stop that comes in late is about an item before this one.
+            if ($play === null || ($play->endedAt !== null && $play->endedAt <= $end) || ($at !== null && $end < $play->startedAt)) {
                 return null;
             }
 
@@ -126,7 +138,9 @@ final readonly class PlaylistHistory
                 return null;
             }
 
-            $play = $play->endingAt(UtcTime::latest($play->startedAt, UtcTime::from($at ?? $this->now())), isEstimated: false);
+            $play = $play->endedAt === null && $this->matcher->isOver($play, $end)
+                ? $this->endBefore($play, $end)
+                : $play->endingAt(UtcTime::latest($play->startedAt, $end), isEstimated: false);
             $this->storage->save($play);
 
             return $play;
@@ -148,8 +162,7 @@ final readonly class PlaylistHistory
         return $play === null
             || $play->hiddenAt !== null
             || ! in_array($play->type, $types, true)
-            || ($play->endedAt !== null && $play->endedAt <= $now)
-            || $this->matcher->isQuiet($play, $now) ? null : $play;
+            || ($play->endedAt === null ? $this->matcher->isOver($play, $now) : $play->endedAt <= $now) ? null : $play;
     }
 
     /**
@@ -220,7 +233,7 @@ final readonly class PlaylistHistory
         $olderThan = null;
 
         do {
-            $page = $this->storage->search(new PlayQuery($station, from: $from, includeHidden: true, limit: 500, olderThan: $olderThan));
+            $page = $this->storage->search(new PlayQuery($station, from: $from, includeHidden: true, limit: self::PAGE, olderThan: $olderThan));
 
             foreach ($page->plays as $play) {
                 if ($play->songId === null && $this->link($play)->songId !== null) {
@@ -322,13 +335,13 @@ final readonly class PlaylistHistory
         do {
             // One page at a time, so that new reports do not have to wait for all of it.
             [$olderThan, $plays] = $this->storage->lock($station, function () use ($station, $from, $rules, $formats, $olderThan): array {
-                $page = $this->storage->search(new PlayQuery($station, from: $from, types: ItemType::cases(), includeHidden: true, limit: 500, olderThan: $olderThan));
+                $page = $this->storage->search(new PlayQuery($station, from: $from, types: ItemType::cases(), includeHidden: true, limit: self::PAGE, olderThan: $olderThan));
                 $plays = [];
 
                 foreach ($page->plays as $play) {
                     $updated = $play->namedBy($formats)->sortedBy($rules);
 
-                    if ([$updated->type, $updated->artist, $updated->title] !== [$play->type, $play->artist, $play->title]) {
+                    if ([$updated->type, $updated->artist, $updated->title, $updated->songId] !== [$play->type, $play->artist, $play->title, $play->songId]) {
                         $this->storage->save($updated);
                         $plays[] = $updated;
                     }
@@ -404,13 +417,30 @@ final readonly class PlaylistHistory
         if ($report->sourcePlayId !== null) {
             $play = $this->storage->findBySource($report->station, $report->source, $report->sourcePlayId);
 
-            if ($play !== null && $this->matcher->isRecent($play, $startedAt, $now)) {
+            if ($play !== null && $this->matcher->isSameId($play, $report, $startedAt, $now)) {
                 return $play;
             }
         }
 
-        return array_find([$previous, $next], fn(?Play $play): bool => $play !== null && $this->matcher->isSame($play, $report, $startedAt, $now))
+        $tolerance = $this->config->startTolerance;
+        // Several short items can start within the tolerance, so the ones right before and after are not enough.
+        $around = $startedAt === null ? [] : $this->storage->between($report->station, UtcTime::add($startedAt, -$tolerance), UtcTime::add($startedAt, $tolerance));
+
+        return array_find($this->nearestFirst([$previous, $next, ...$around], $startedAt ?? $now), fn(Play $play): bool => $this->matcher->isSame($play, $report, $startedAt, $now))
             ?? ($startedAt === null ? $this->knownFromBehind($report, $now, $previous) : null);
+    }
+
+    /**
+     * @param array<Play|null> $plays
+     *
+     * @return list<Play>
+     */
+    private function nearestFirst(array $plays, DateTimeImmutable $at): array
+    {
+        $plays = array_values(array_filter($plays));
+        usort($plays, static fn(Play $a, Play $b): int => abs(UtcTime::between($a->startedAt, $at)) <=> abs(UtcTime::between($b->startedAt, $at)));
+
+        return $plays;
     }
 
     /**
@@ -431,10 +461,12 @@ final readonly class PlaylistHistory
         return null;
     }
 
-    private function add(PlayReport $report, ?DateTimeImmutable $startedAt, DateTimeImmutable $now, ?Play $previous, ?Play $next): Play
+    private function add(PlayReport $report, ?DateTimeImmutable $startedAt, DateTimeImmutable $now, ?Play $latest): Play
     {
         // Another source's clock may be ahead of ours, and this one still comes after it.
-        $start = $startedAt ?? ($previous !== null && $previous->startedAt >= $now ? UtcTime::add($previous->startedAt, 0.001) : $now);
+        $start = $this->freeStart($report->station, $startedAt ?? UtcTime::latest($now, $latest->startedAt ?? $now));
+        $previous = $this->storage->latest($report->station, $start);
+        $next = $this->storage->next($report->station, $start);
         $play = new Play(
             id: $this->newId($now),
             station: $report->station,
@@ -457,15 +489,12 @@ final readonly class PlaylistHistory
             payload: $report->payload,
         )->namedBy($this->config->titleFormatsFor($report->station))->sortedBy($this->config->typeRulesFor($report->station));
 
-        if ($this->isPlaying($report, $next) && ! $this->matcher->isStuck($play, $now)) {
+        if (! $report->isPast && $next === null) {
             $play = $play->seenAt($now);
         }
 
-        if ($previous !== null && ($previous->endedAt === null || ($previous->endIsEstimated && $previous->endedAt > $start))) {
-            $this->storage->save($this->endBefore($previous, $start));
-        }
-
-        $play = $this->withReportedEnd($play, $report);
+        $this->endPrevious($previous, $start);
+        $play = $this->withReportedEnd($play, $report, $next);
 
         if ($play->endedAt === null && $next !== null) {
             $play = $this->endBefore($play, $next->startedAt);
@@ -494,7 +523,10 @@ final readonly class PlaylistHistory
         }
 
         if ($before !== null && $before->endIsEstimated) {
+            // It may also have gone on for longer than the backup knew.
             $this->storage->save($this->endBefore($before, $startedAt));
+        } else {
+            $this->endPrevious($before, $startedAt);
         }
 
         return $replaced->startingAt($startedAt);
@@ -504,52 +536,83 @@ final readonly class PlaylistHistory
     {
         $extended = $play->withDetailsFrom($report)->sortedBy($this->config->typeRulesFor($play->station));
 
-        if ($this->isPlaying($report, $play->id === $next?->id ? null : $next) && $this->storage->latest($play->station)?->id === $play->id) {
+        if (! $report->isPast && $this->storage->latest($play->station)?->id === $play->id) {
             // The source stopped for a moment, and went on with the same item.
             if ($play->endedAt !== null && $play->source === $report->source && $report->endedAt === null) {
                 $extended = $extended->continuing();
             }
 
-            if ($extended->endedAt === null && ! $this->matcher->isStuck($extended, $now)) {
+            if ($extended->endedAt === null) {
                 $extended = $extended->seenAt($now);
             }
         }
 
         // It was first noticed while it was already playing, and now a source says when it really started.
         if ($startedAt !== null && $play->startIsEstimated && $play->id === $next?->id) {
-            $extended = $extended->startingAt($startedAt);
-
-            if ($previous !== null && $previous->endIsEstimated && $previous->endedAt > $startedAt) {
-                $this->storage->save($this->endBefore($previous, $startedAt));
-            }
+            $start = $this->freeStart($play->station, $startedAt);
+            $extended = $extended->startingAt($start);
+            $this->endPrevious($previous, $start);
         }
 
-        $extended = $this->withReportedEnd($extended, $report);
+        $extended = $this->withReportedEnd($extended, $report, $report->endedAt === null ? null : $this->storage->next($play->station, $play->startedAt));
         $this->storage->save($extended);
 
         return $extended;
     }
 
-    private function isPlaying(PlayReport $report, ?Play $next): bool
+    /**
+     * Two items can have the same start, when one was skipped right away. A millisecond keeps them in order.
+     */
+    private function freeStart(string $station, DateTimeImmutable $start): DateTimeImmutable
     {
-        return ! $report->isPast && $next === null;
+        // `latest()` never gives one that started after this time.
+        while ($this->storage->latest($station, $start)?->startedAt >= $start) {
+            $start = UtcTime::add($start, 0.001);
+        }
+
+        return $start;
     }
 
-    private function withReportedEnd(Play $play, PlayReport $report): Play
+    private function withReportedEnd(Play $play, PlayReport $report, ?Play $next): Play
     {
-        $isUseful = $report->endedAt !== null && $report->endedAt > $play->startedAt && ($play->endedAt === null || $play->endIsEstimated);
+        if ($report->endedAt === null || $report->endedAt <= $play->startedAt || ($play->endedAt !== null && ! $play->endIsEstimated)) {
+            return $play;
+        }
 
-        return $isUseful ? $play->endingAt($report->endedAt, isEstimated: false) : $play;
+        return $next !== null && $report->endedAt > $next->startedAt
+            ? $play->endingAt($next->startedAt, isEstimated: true)
+            : $play->endingAt($report->endedAt, isEstimated: false);
     }
 
     /**
-     * Ends a play when the next one starts, or by its own length when nothing was heard for a while in between.
+     * Makes sure that a play is over when another one starts, also when its source said that it would take longer.
+     */
+    private function endPrevious(?Play $previous, DateTimeImmutable $nextStart): void
+    {
+        if ($previous === null || ($previous->endedAt !== null && $previous->endedAt <= $nextStart)) {
+            return;
+        }
+
+        $isExact = $previous->endedAt !== null && ! $previous->endIsEstimated;
+        $this->storage->save($isExact ? $previous->endingAt($nextStart, isEstimated: true) : $this->endBefore($previous, $nextStart));
+    }
+
+    /**
+     * Ends a play when the next one starts, or when it was probably over if nothing was heard for a while in between.
      */
     private function endBefore(Play $play, DateTimeImmutable $nextStart): Play
     {
-        $expectedEnd = $play->expectedEnd();
-        $end = $expectedEnd === null ? $nextStart : UtcTime::latest($expectedEnd, $play->lastSeenAt);
-        $hasGap = UtcTime::between($end, $nextStart) > $this->config->startTolerance;
+        if (! $this->matcher->hasSignOfEnd($play)) {
+            // It is shown as playing for this long too.
+            $longestEnd = UtcTime::add($play->lastSeenAt, $this->config->quietAfter);
+
+            return $play->endingAt($nextStart < $longestEnd ? $nextStart : $longestEnd, isEstimated: true);
+        }
+
+        $end = $this->matcher->probableEnd($play);
+        // Without a length, a source that is asked now and then leaves gaps of its own.
+        $longestGap = $play->duration === null ? $this->config->quietAfter : $this->config->startTolerance;
+        $hasGap = UtcTime::between($end, $nextStart) > $longestGap;
 
         return $play->endingAt($hasGap ? $end : $nextStart, isEstimated: true);
     }
