@@ -2,7 +2,9 @@
 
 Notable changes to this project are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-28
+
+The first release. Settings and class names can still change before 1.0.
 
 ### Added
 
@@ -25,3 +27,5 @@ Notable changes to this project are documented here, following [Keep a Changelog
 - Correct, hide and restore plays by hand. What the source sent is always kept.
 - Limit the time, size and memory that anything from outside can take.
 - Keep the history in SQLite, MySQL, MariaDB or PostgreSQL, or in a storage of your own.
+
+[0.1.0]: https://github.com/AmpedRadio/playlist-history/releases/tag/v0.1.0
