@@ -10,6 +10,7 @@ use AmpedRadio\TrackMetadata\Exception\UrlNotAllowedException;
 use GuzzleHttp\Psr7\Request;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
+use SensitiveParameter;
 use Uri\Rfc3986\Uri;
 
 /**
@@ -21,8 +22,11 @@ final readonly class UrlOpener
 {
     private const int MOST_REDIRECTS = 5;
 
+    /**
+     * @param ClientInterface|null $client Null for the built-in one, which gets the time that is left.
+     */
     public function __construct(
-        private ClientInterface $client,
+        private ?ClientInterface $client,
         private string $userAgent,
     ) {}
 
@@ -33,7 +37,7 @@ final readonly class UrlOpener
      *
      * @throws SourceUnavailableException
      */
-    public function open(string $url, UrlPolicy $policy, float $deadline, ?Uri $from = null, array $headers = []): OpenedUrl
+    public function open(#[SensitiveParameter] string $url, UrlPolicy $policy, float $deadline, ?Uri $from = null, array $headers = []): OpenedUrl
     {
         for ($redirects = 0; $redirects <= self::MOST_REDIRECTS && microtime(true) < $deadline; $redirects++) {
             try {
@@ -45,7 +49,9 @@ final readonly class UrlOpener
             $host = $from->getHost();
 
             try {
-                $response = $this->client->sendRequest(new Request('GET', $from->toString(), [...$headers, 'User-Agent' => $this->userAgent]));
+                // A redirect does not get the full time again.
+                $client = $this->client ?? new StreamingClient($deadline - microtime(true));
+                $response = $client->sendRequest(new Request('GET', $from->toString(), [...$headers, 'User-Agent' => $this->userAgent]));
             } catch (ClientExceptionInterface $exception) {
                 throw new SourceUnavailableException("{$host} could not be reached, or gave an answer that is not HTTP.", previous: $exception);
             }

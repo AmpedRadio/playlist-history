@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmpedRadio\PlaylistHistory\Play;
 
+use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -17,6 +18,19 @@ final readonly class UtcTime
         $time = $time->setTimezone(new DateTimeZone('UTC'));
 
         return $time->setMicrosecond((int) $time->format('v') * 1000);
+    }
+
+    /**
+     * For a time that may come from a visitor.
+     *
+     * @throws InvalidArgumentException when databases do not know the year
+     */
+    public static function toSearch(DateTimeImmutable $time): DateTimeImmutable
+    {
+        $time = self::from($time);
+        $year = (int) $time->format('Y');
+
+        return $year >= 1000 && $year <= 9999 ? $time : throw new InvalidArgumentException('The year must be from 1000 to 9999.');
     }
 
     public static function add(DateTimeImmutable $time, float $seconds): DateTimeImmutable

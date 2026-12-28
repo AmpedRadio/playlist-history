@@ -12,6 +12,7 @@ use AmpedRadio\TrackMetadata\Download\UrlPolicy;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Listens to a stream until it says what is playing, and then hangs up.
@@ -43,7 +44,7 @@ final readonly class StreamInfoFetcher
             throw new InvalidArgumentException('maxTime must be more than 0 seconds.');
         }
 
-        $this->opener = new UrlOpener($client ?? new StreamingClient($maxTime), $userAgent);
+        $this->opener = new UrlOpener($client, $userAgent);
     }
 
     /**
@@ -54,7 +55,7 @@ final readonly class StreamInfoFetcher
      * @throws SourceUnavailableException
      * @throws UnreadableMessageException when this is not a stream that can say what is playing
      */
-    public function fetch(string $url, UrlPolicy $policy): string
+    public function fetch(#[SensitiveParameter] string $url, UrlPolicy $policy): string
     {
         $deadline = microtime(true) + $this->maxTime;
         $response = $this->opener->open($url, $policy, $deadline, headers: ['Icy-MetaData' => '1'])->response;

@@ -51,7 +51,7 @@ final class HlsFetcherTest extends TestCase
         }]);
 
         $this->expectException(SourceUnavailableException::class);
-        $this->expectExceptionMessageIs('stream.example.com took more than 0.02 seconds.');
+        $this->expectExceptionMessageIs('stream.example.com took too long.');
 
         $this->fetch(new FakeHttpClient(new Response(200, [], $body)), 0.02);
     }

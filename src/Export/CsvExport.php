@@ -61,11 +61,30 @@ final readonly class CsvExport
 
         $this->line($file, $this->headings());
 
-        for ($day = $local->day($first); $day->from < $all->until; $day = $local->day($local->of($day->until)->format('Y-m-d'))) {
-            foreach ($this->plays($station, $day, $types) as $details) {
+        $day = $local->day($first);
+
+        while ($day->from < $all->until) {
+            $plays = $this->plays($station, $day, $types);
+
+            foreach ($plays as $details) {
                 $this->line($file, array_map(fn(CsvColumn $column): string => $this->value($column, $details, $local), array_values($this->format->columns)));
                 $count++;
             }
+
+            $nextDay = $day->until;
+
+            if ($plays === []) {
+                // There may be years without anything.
+                $next = $this->history->next($station, $day->until->modify('-1 millisecond'));
+
+                if ($next === null) {
+                    break;
+                }
+
+                $nextDay = $next->startedAt;
+            }
+
+            $day = $local->day($local->of($nextDay)->format('Y-m-d'));
         }
 
         return $count;
@@ -155,7 +174,7 @@ final readonly class CsvExport
         }
 
         // A spreadsheet that expects another separator starts a new cell in the middle of a name. Some know wide signs too.
-        return preg_replace('/(^|[;,|\t\r\n])(["\s]*)([=+\-@＝＋－＠])/u', "$1$2'$3", $text) ?? "'{$text}";
+        return preg_replace('/(^|[;,|\t\r\n])(["\s\p{C}]*)([=+\-@＝＋－＠])/u', "$1$2'$3", $text) ?? "'{$text}";
     }
 
     /**

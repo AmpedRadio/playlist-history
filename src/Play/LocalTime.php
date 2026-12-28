@@ -49,7 +49,7 @@ final readonly class LocalTime
         $lastDay = $this->date($last);
 
         if ($lastDay < $firstDay) {
-            throw new InvalidArgumentException("The last day, {$last}, is before the first, {$first}.");
+            throw new InvalidArgumentException('The last day is before the first.');
         }
 
         return new Period($this->startOf($firstDay), $this->startOf($lastDay->modify('+1 day')));
@@ -63,8 +63,8 @@ final readonly class LocalTime
         $day = DateTimeImmutable::createFromFormat('!Y-m-d', $date, new DateTimeZone('UTC'));
 
         // PHP turns February 31 into March 3.
-        if ($day === false || $day->format('Y-m-d') !== $date) {
-            throw new InvalidArgumentException("\"{$date}\" is not a date, such as \"2026-12-27\".");
+        if ($day === false || $day->format('Y-m-d') !== $date || $date < '1001' || $date >= '9999') {
+            throw new InvalidArgumentException('A day must be a date from the year 1001 to 9998, such as "2026-12-27".');
         }
 
         return $day;

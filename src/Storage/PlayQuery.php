@@ -7,6 +7,8 @@ namespace AmpedRadio\PlaylistHistory\Storage;
 use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use AmpedRadio\PlaylistHistory\Play\CleanText;
 use AmpedRadio\PlaylistHistory\Play\ItemType;
+use AmpedRadio\PlaylistHistory\Play\PlainText;
+use AmpedRadio\PlaylistHistory\Play\StationId;
 use AmpedRadio\PlaylistHistory\Play\UtcTime;
 use DateTimeImmutable;
 use NoDiscard;
@@ -18,6 +20,8 @@ final readonly class PlayQuery
 {
     private const int LARGEST_PAGE = 500;
 
+    private const int MOST_WORDS = 8;
+
     public ?DateTimeImmutable $from;
 
     public ?DateTimeImmutable $until;
@@ -27,13 +31,13 @@ final readonly class PlayQuery
     /**
      * @param DateTimeImmutable|null $from Plays that started at this time or later.
      * @param DateTimeImmutable|null $until Plays that started before this time.
-     * @param string $text Words that must all be in the artist or title. Case and accents make no difference.
+     * @param string $text Words that must all be in the artist or title. Case and accents make no difference. Only the first eight are used.
      * @param list<ItemType> $types
      * @param int $limit From 1 to 500.
      * @param string|null $olderThan The ID of the last play on the previous page.
      * @param float|null $minimumPlayTime Leave out songs and unknown items that were over sooner, in seconds. Null uses the setting in HistoryConfig, and 0 shows them all.
      *
-     * @throws InvalidArgumentException when the limit is out of range, or the time makes no sense
+     * @throws InvalidArgumentException when the station, the limit or a time cannot be used
      */
     public function __construct(
         public string $station,
@@ -54,9 +58,22 @@ final readonly class PlayQuery
             throw new InvalidArgumentException('minimumPlayTime may not be negative.');
         }
 
+        StationId::check($station);
         $this->text = CleanText::from($text) ?? '';
-        $this->from = $from === null ? null : UtcTime::from($from);
-        $this->until = $until === null ? null : UtcTime::from($until);
+        $this->from = $from === null ? null : UtcTime::toSearch($from);
+        $this->until = $until === null ? null : UtcTime::toSearch($until);
+    }
+
+    /**
+     * The words of the text as they are saved, for storages. Every word costs time, and visitors can type a lot of them.
+     *
+     * @return list<string>
+     */
+    public function words(): array
+    {
+        $words = array_filter(explode(' ', PlainText::from($this->text)), static fn(string $word): bool => $word !== '');
+
+        return array_slice(array_values(array_unique($words)), 0, self::MOST_WORDS);
     }
 
     #[NoDiscard]

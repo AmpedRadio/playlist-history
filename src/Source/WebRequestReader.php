@@ -35,6 +35,9 @@ final readonly class WebRequestReader implements MessageReaderInterface
 
     private const int LONGEST_ID = 190;
 
+    /** In bytes. */
+    private const int LARGEST = 1_000_000;
+
     /**
      * @param string $source Your own name for where it comes from, such as "radioboss".
      * @param array<string, string> $fields Other names for the fields, for software that has its own, such as `['title' => 'song']`.
@@ -61,6 +64,10 @@ final readonly class WebRequestReader implements MessageReaderInterface
     #[Override]
     public function read(string $station, string $message): StationUpdate
     {
+        if (strlen($message) > self::LARGEST) {
+            throw new UnreadableMessageException('This is too large for a web request about one item.');
+        }
+
         $message = trim($message, "\u{FEFF} \t\r\n");
         $all = str_starts_with($message, '{') ? $this->json($message) : FormFields::parse($message);
         $values = [];

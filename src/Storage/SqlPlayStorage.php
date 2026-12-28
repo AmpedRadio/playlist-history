@@ -209,6 +209,11 @@ final class SqlPlayStorage implements PlayStorageInterface
     #[Override]
     public function find(string $id): ?Play
     {
+        // It can come from a visitor, and some databases refuse such text.
+        if (! mb_check_encoding($id, 'UTF-8') || str_contains($id, "\0")) {
+            return null;
+        }
+
         return array_first($this->select('id = ?', [$id]));
     }
 
@@ -277,7 +282,7 @@ final class SqlPlayStorage implements PlayStorageInterface
             array_push($values, $this->time($last->startedAt), $this->time($last->startedAt), $last->id);
         }
 
-        foreach (array_filter(explode(' ', PlainText::from($query->text)), static fn(string $word): bool => $word !== '') as $word) {
+        foreach ($query->words() as $word) {
             $where[] = "search_text LIKE ? ESCAPE '!'";
             $values[] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word) . '%';
         }

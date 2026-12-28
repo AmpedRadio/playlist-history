@@ -14,7 +14,9 @@ use AmpedRadio\PlaylistHistory\Source\HlsSource;
 use AmpedRadio\PlaylistHistory\Tests\FakeClock;
 use AmpedRadio\PlaylistHistory\Tests\FakeHttpClient;
 use AmpedRadio\PlaylistHistory\Tests\Id3;
+use GuzzleHttp\Psr7\FnStream;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -22,6 +24,27 @@ use PHPUnit\Framework\TestCase;
 final class HlsSourceTest extends TestCase
 {
     private const string URL = 'https://stream.example.com/live/master.m3u8?token=a';
+
+    #[Test]
+    public function it_has_one_time_limit_for_all_files(): void
+    {
+        $slow = static fn(): Response => new Response(200, [], FnStream::decorate(Utils::streamFor(), ['eof' => static fn(): bool => false, 'read' => static function (): string {
+            usleep(5_000);
+
+            return '';
+        }]));
+        $playlist = "#EXTM3U\n#EXTINF:5,\n1.aac\n#EXTINF:5,\n2.aac\n#EXTINF:5,\n3.aac\n";
+        $client = new FakeHttpClient($playlist, $slow(), $slow(), $slow());
+        $start = microtime(true);
+
+        try {
+            new HlsSource('https://stream.example.com/live.m3u8', fetcher: new HlsFetcher($client), maxTime: 0.2)->latest('wxyz');
+            self::fail('It did not stop.');
+        } catch (SourceUnavailableException) {
+            self::assertEqualsWithDelta(0.2, microtime(true) - $start, 0.15);
+            self::assertCount(2, $client->requests);
+        }
+    }
 
     #[Test]
     public function it_reads_the_newest_name_in_the_playlist_without_downloading_sound(): void

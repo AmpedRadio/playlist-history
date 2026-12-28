@@ -27,6 +27,10 @@ while (is_resource($player = stream_socket_accept($server, 20))) {
         '/slow-body' => ["{$ok}\r\n", 'a', 100_000],
         '/endless-body' => ["{$ok}\r\n", str_repeat('a', 10_000), 1_000],
         '/quiet-stream' => ["{$ok}icy-metaint: 5\r\n\r\nsound\0sou", "", 0],
+        // It never sends real headers after this.
+        '/switch' => ["HTTP/1.1 101 Switching Protocols\r\n\r\n", str_repeat('a', 100_000), 0],
+        '/600' => ["HTTP/1.1 600 Odd\r\nContent-Length: 0\r\n\r\n", '', 0],
+        '/slow-redirect' => ["HTTP/1.1 302 Found\r\nLocation: /slow-redirect\r\nContent-Length: 0\r\n\r\n", '', 0],
         '/cut' => ["{$ok}Content-Length: 100\r\n\r\nabc", '', 0],
         '/early-hints' => ["HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n\r\n{$ok}X-Two: a\r\nx-two: b\r\nContent-Length: 4\r\n\r\ndone", '', 0],
         '/redirect' => ["HTTP/1.1 302 Found\r\nLocation: /cut\r\nContent-Length: 0\r\n\r\n", '', 0],
@@ -34,6 +38,10 @@ while (is_resource($player = stream_socket_accept($server, 20))) {
         '/zip' => ["{$ok}Content-Encoding: gzip\r\n\r\n" . gzencode('{}'), '', 0],
         default => ["\0nonsense\r\n\r\n", '', 0],
     };
+    if (str_starts_with($request, 'GET /slow-redirect')) {
+        usleep(300_000);
+    }
+
     $sent = @fwrite($player, $start);
 
     while ($more !== '' && $sent !== false) {

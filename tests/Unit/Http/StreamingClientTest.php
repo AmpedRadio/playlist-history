@@ -10,6 +10,7 @@ use AmpedRadio\PlaylistHistory\Http\HlsFetcher;
 use AmpedRadio\PlaylistHistory\Http\MessageFetcher;
 use AmpedRadio\PlaylistHistory\Http\StreamInfoFetcher;
 use AmpedRadio\PlaylistHistory\Http\StreamingClient;
+use AmpedRadio\PlaylistHistory\Source\StreamSource;
 use AmpedRadio\TrackMetadata\Download\UrlPolicy;
 use GuzzleHttp\Psr7\Request;
 use Override;
@@ -78,12 +79,58 @@ final class StreamingClientTest extends TestCase
     #[Test]
     #[TestWith(['/endless-headers'], 'headers without end')]
     #[TestWith(['/nonsense'], 'not HTTP')]
+    #[TestWith(['/600'], 'a status that does not exist')]
     #[TestWith(['/cut'], 'stops too early')]
     public function it_refuses_an_answer_that_is_wrong(string $path): void
     {
         $this->expectException(ConnectionException::class);
 
         $this->get($path)->getBody()->getContents();
+    }
+
+    #[Test]
+    public function it_does_not_collect_what_comes_before_the_real_answer(): void
+    {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        try {
+            $this->get('/switch', 2.0);
+            self::fail('It was accepted.');
+        } catch (ConnectionException) {
+            self::assertLessThan(2_000_000, memory_get_peak_usage() - $before);
+        }
+    }
+
+    #[Test]
+    public function it_does_not_start_the_time_again_after_a_redirect(): void
+    {
+        $start = microtime(true);
+
+        try {
+            new StreamInfoFetcher(maxTime: 0.7)->fetch("http://{$this->server}/slow-redirect", new UrlPolicy([$this->server]));
+            self::fail('It was not stopped.');
+        } catch (SourceUnavailableException) {
+            self::assertEqualsWithDelta(0.7, microtime(true) - $start, 0.2);
+        }
+    }
+
+    #[Test]
+    public function it_keeps_a_secret_in_the_address_out_of_stack_traces(): void
+    {
+        $setting = ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            new StreamSource("http://{$this->server}/nonsense?key=SECRET")->latest('wxyz');
+            self::fail('It was accepted.');
+        } catch (SourceUnavailableException $exception) {
+            for ($error = $exception; $error !== null; $error = $error->getPrevious()) {
+                $arguments = array_merge(...array_map(static fn(array $call): array => $call['args'] ?? [], $error->getTrace()));
+                self::assertStringNotContainsString('SECRET', $error->getMessage() . print_r(array_filter($arguments, is_string(...)), true));
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $setting);
+        }
     }
 
     #[Test]
@@ -137,7 +184,7 @@ final class StreamingClientTest extends TestCase
     public function it_says_that_a_file_took_too_long(): void
     {
         $this->expectException(SourceUnavailableException::class);
-        $this->expectExceptionMessageIs('127.0.0.1 took more than 0.5 seconds.');
+        $this->expectExceptionMessageIs('127.0.0.1 took too long.');
 
         new HlsFetcher(maxTime: 0.5)->fetch("http://{$this->server}/quiet-stream", new UrlPolicy([$this->server]));
     }

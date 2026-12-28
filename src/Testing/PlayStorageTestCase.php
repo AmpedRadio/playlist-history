@@ -122,6 +122,13 @@ abstract class PlayStorageTestCase extends TestCase
     }
 
     #[Test]
+    public function it_finds_nothing_for_an_id_that_can_not_be_one(): void
+    {
+        self::assertNull($this->storage->find("a\xFF"));
+        self::assertNull($this->storage->find("a\0"));
+    }
+
+    #[Test]
     public function it_finds_a_play_by_the_id_from_its_source(): void
     {
         $this->storage->save($this->play('old', '12:00:00', sourcePlayId: '7'));
