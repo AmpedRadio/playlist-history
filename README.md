@@ -76,6 +76,22 @@ Reports may be late. When you read a history list, set `isPast: true` and pass `
 
 All times are in UTC. `startIsEstimated` is true when the source did not say when an item started. `endIsEstimated` is true when the end was worked out from the next item or the length. Call `$history->stop('wxyz')` when a source says that it stopped. An item that a source keeps naming for `quietAfter` past its length, or for more than a day, is no longer playing.
 
+### Titles with something extra
+
+Titles are read as "Artist - Title". When a station adds its name or uses another order, say how it writes them:
+
+```php
+$history = new PlaylistHistory($storage, new HistoryConfig(
+    stationTitleFormats: [
+        'deepdisco' => ['Deep Disco - {artist} - {title}'],
+        'fm4' => ['{title} | FM4 Soundpark Sessions'],
+        'rds' => ['Song*{title}*{artist}*{anything}'],
+    ],
+));
+```
+
+`{anything}` is left out. The first format that fits is used, and a title that fits none is read as usual. Without `{artist}`, the `{title}` part is still split when it is "Artist - Title". Call `$history->applyRules('deepdisco')` to use a new format for older plays too.
+
 ### Songs, ads, jingles and talk
 
 Everything is saved with a type: song, ad, promo, jingle, talk, other or unknown. Only songs and unknown items are shown. Ask for more with `types`:
@@ -108,7 +124,7 @@ Use `stationTypeRules` when stations need different rules. To find categories wi
 
 ```php
 $history->categories('wxyz', from: $lastMonth); // Each category, how often it was used, and its type
-$history->applyTypeRules('wxyz');               // Corrected plays stay as they are
+$history->applyRules('wxyz');                   // Corrected plays stay as they are
 ```
 
 ### Albums, artwork and links

@@ -267,40 +267,46 @@ final readonly class PlaylistHistory
     }
 
     /**
-     * Applies your TypeRules to plays that are already in the history. Call this after changing the rules.
+     * Applies your TypeRules and title formats to plays that are already in the history. Call this after changing them.
      *
      * Plays that were corrected by hand stay as they are.
      *
      * @param DateTimeImmutable|null $from Only plays that started at this time or later.
      *
-     * @return int How many plays got another type.
+     * @return int How many plays got another type or other names.
      *
      * @throws StorageException
      */
-    public function applyTypeRules(string $station, ?DateTimeImmutable $from = null): int
+    public function applyRules(string $station, ?DateTimeImmutable $from = null): int
     {
-        $rules = $this->config->typeRulesFor($station);
+        [$rules, $formats] = [$this->config->typeRulesFor($station), $this->config->titleFormatsFor($station)];
         $changed = 0;
         $olderThan = null;
 
         do {
             // One page at a time, so that new reports do not have to wait for all of it.
-            [$olderThan, $count] = $this->storage->lock($station, function () use ($station, $from, $rules, $olderThan): array {
+            [$olderThan, $plays] = $this->storage->lock($station, function () use ($station, $from, $rules, $formats, $olderThan): array {
                 $page = $this->storage->search(new PlayQuery($station, from: $from, types: ItemType::cases(), includeHidden: true, limit: 500, olderThan: $olderThan));
-                $count = 0;
+                $plays = [];
 
                 foreach ($page->plays as $play) {
-                    $sorted = $play->sortedBy($rules);
+                    $updated = $play->namedBy($formats)->sortedBy($rules);
 
-                    if ($sorted->type !== $play->type) {
-                        $this->storage->save($sorted);
-                        $count++;
+                    if ([$updated->type, $updated->artist, $updated->title] !== [$play->type, $play->artist, $play->title]) {
+                        $this->storage->save($updated);
+                        $plays[] = $updated;
                     }
                 }
 
-                return [$page->next, $count];
+                return [$page->next, $plays];
             });
-            $changed += $count;
+            $changed += count($plays);
+
+            foreach ($plays as $play) {
+                if ($play->songId === null) {
+                    $this->link($play);
+                }
+            }
         } while ($olderThan !== null);
 
         return $changed;
@@ -413,7 +419,7 @@ final readonly class PlaylistHistory
             sourcePlayId: $report->sourcePlayId,
             sourceTrackId: $report->sourceTrackId,
             payload: $report->payload,
-        )->sortedBy($this->config->typeRulesFor($report->station));
+        )->namedBy($this->config->titleFormatsFor($report->station))->sortedBy($this->config->typeRulesFor($report->station));
 
         if ($this->isPlaying($report, $next) && ! $this->matcher->isStuck($play, $now)) {
             $play = $play->seenAt($now);

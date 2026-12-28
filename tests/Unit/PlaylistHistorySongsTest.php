@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmpedRadio\PlaylistHistory\Tests\Unit;
 
+use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
 use AmpedRadio\PlaylistHistory\Exception\StorageException;
 use AmpedRadio\PlaylistHistory\Play\ItemType;
 use AmpedRadio\PlaylistHistory\Play\Play;
@@ -121,6 +122,19 @@ final class PlaylistHistorySongsTest extends TestCase
         self::assertSame(1, $this->history->linkSongs('wxyz'));
         self::assertSame(0, $this->history->linkSongs('wxyz'));
         self::assertNotNull($this->storage->find($play->id)?->songId);
+    }
+
+    #[Test]
+    public function it_links_to_the_right_song_after_a_title_format_was_added(): void
+    {
+        $wrong = $this->play('12:00:00', 'Deep Disco - Robyn - Honey');
+        $config = new HistoryConfig(stationTitleFormats: ['wxyz' => ['Deep Disco - {title}']]);
+        new PlaylistHistory($this->storage, $config, $this->clock, $this->library)->applyRules('wxyz');
+        $right = $this->storage->find($wrong->id);
+
+        self::assertNotNull($right?->songId);
+        self::assertNotSame($wrong->songId, $right->songId);
+        self::assertSame('Robyn', $this->library->find($right->songId)?->artist);
     }
 
     #[Test]

@@ -47,7 +47,7 @@ Many streams come from automation software that can report plays itself, with mo
 | Field | Used as | Notes |
 |---|---|---|
 | `streamstatus` | Off air when it is not 1 | Required |
-| `songtitle` | `artist` and `title` | One text, split at " - ". Can be empty |
+| `songtitle` | `artist` and `title` | One text, split at " - " or by your [title format](../../README.md#titles-with-something-extra). Can be empty |
 | `[].title` | `artist` and `title` | From `/played` |
 | `[].playedat` | `startedAt` | Unix time, in seconds. Also gives the current item its start time |
 
