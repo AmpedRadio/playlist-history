@@ -64,7 +64,7 @@ final readonly class IcecastSource implements SourceInterface
             }
         }
 
-        return new StationUpdate($station, isOffAir: true);
+        return new StationUpdate($station, isOffAir: true, source: self::NAME);
     }
 
     private function report(string $station, JsonData $stream): ?PlayReport

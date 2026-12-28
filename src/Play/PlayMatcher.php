@@ -63,6 +63,36 @@ final readonly class PlayMatcher
     }
 
     /**
+     * Whether a source that is not as good has to wait, because this play is from a better one that still works.
+     *
+     * @param DateTimeImmutable $at When the other source says that something else is playing.
+     */
+    public function isCovering(Play $play, string $source, DateTimeImmutable $at): bool
+    {
+        if (! $this->config->sourceRankingFor($play->station)->isBetter($play->source, $source)) {
+            return false;
+        }
+
+        $end = $play->endedAt ?? UtcTime::latest($play->lastSeenAt, $play->expectedEnd() ?? $play->lastSeenAt);
+        // Some sources only say when an item starts. Without a length, there is no telling when it should have ended.
+        $isEndKnown = $play->endedAt !== null
+            || $play->duration !== null
+            || UtcTime::between($play->startedAt, $play->lastSeenAt) > $this->config->startTolerance;
+
+        return UtcTime::between($at, $play->startedAt) <= $this->config->startTolerance
+            && UtcTime::between($end, $at) <= ($isEndKnown ? $this->config->backupAfter : $this->config->quietAfter);
+    }
+
+    /**
+     * Whether a report from a better source is about this play, although it has other names for it.
+     */
+    public function isReplaceable(Play $play, string $source, DateTimeImmutable $at): bool
+    {
+        return $this->config->sourceRankingFor($play->station)->isBetter($source, $play->source)
+            && abs(UtcTime::between($play->startedAt, $at)) <= $this->config->startTolerance;
+    }
+
+    /**
      * Whether nothing was heard about a play for so long that it is probably over.
      */
     public function isQuiet(Play $play, DateTimeImmutable $now): bool

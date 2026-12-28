@@ -20,7 +20,7 @@ final readonly class Play
 {
     /**
      * @param string $station Your own ID for the station.
-     * @param string $source Where the first report came from.
+     * @param string $source Where the names came from: the first source that reported it, or a better one.
      * @param DateTimeImmutable $lastSeenAt When a source last said that this was playing.
      * @param ItemType $type What it is taken for, after applying TypeRules or a correction.
      * @param ItemType $reportedType What the source itself said.
@@ -89,6 +89,37 @@ final readonly class Play
                 'label' => $this->label ?? $report->label,
                 'isrc' => $this->isrc ?? $report->isrc,
                 'category' => $this->category ?? $report->category,
+            ];
+        }
+
+        return clone($this, $changes);
+    }
+
+    /**
+     * Takes over what a better source says. What a person corrected is kept.
+     *
+     * @param bool $isSameItem False when it has other names for it. The details that were known are then wrong.
+     */
+    #[NoDiscard]
+    public function replacedBy(PlayReport $report, bool $isSameItem): self
+    {
+        $changes = [
+            'source' => $report->source,
+            'originalArtist' => $report->originalArtist,
+            'originalTitle' => $report->originalTitle,
+            'sourcePlayId' => $report->sourcePlayId,
+            'sourceTrackId' => $report->sourceTrackId,
+            'duration' => $report->duration ?? ($isSameItem ? $this->duration : null),
+            'payload' => $report->payload ?? ($isSameItem ? $this->payload : null),
+        ];
+
+        if ($this->correctedAt === null) {
+            $changes += [
+                'reportedType' => $isSameItem && $report->type === ItemType::Unknown ? $this->reportedType : $report->type,
+                'album' => $report->album ?? ($isSameItem ? $this->album : null),
+                'label' => $report->label ?? ($isSameItem ? $this->label : null),
+                'isrc' => $report->isrc ?? ($isSameItem ? $this->isrc : null),
+                'category' => $report->category ?? ($isSameItem ? $this->category : null),
             ];
         }
 

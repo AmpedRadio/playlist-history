@@ -48,7 +48,7 @@ final readonly class RadioCoSource implements HistorySourceInterface
         $data = JsonMessage::decode($message, 'Radio.co', 'status');
 
         return $data->get('status')->text() === 'offline'
-            ? new StationUpdate($station, isOffAir: true)
+            ? new StationUpdate($station, isOffAir: true, source: self::NAME)
             : new StationUpdate($station, current: $this->report($station, $data->get('current_track'), $message));
     }
 

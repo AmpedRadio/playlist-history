@@ -72,6 +72,24 @@ Several sources can report the same station. One that runs behind, as streams do
 
 Reports may be late. When you read a history list, set `isPast: true` and pass `startedAt`, and each play goes in its place.
 
+### Several sources for one station
+
+By default all sources count the same. When one is better, such as the studio's software, and another is a backup, say so:
+
+```php
+$history = new PlaylistHistory($storage, new HistoryConfig(
+    sourceRanking: ['rivendell', 'stream'],                // The best first
+    stationSourceRankings: ['wxyz' => ['zetta', 'triton']], // Another one for some stations
+));
+```
+
+- While the best source works, the others only fill in details that are missing. What they call an item, and slogans that only they show, are not saved.
+- When it goes silent, the next one takes over. That is `backupAfter` (2 minutes) after the last item should have ended. When the best source never says how long items are, and names each only once, it takes `quietAfter`.
+- When it returns, or sends its history later, its names and times replace those of the backup. An item is taken for the same one when both started within `startTolerance`. Slogans that a backup saved in the middle of a song stay, and you can hide those.
+- What you corrected or hid stays that way.
+
+Use the names in `$play->source`. Sources that are not in the list come last.
+
 ### Times
 
 All times are in UTC. `startIsEstimated` is true when the source did not say when an item started. `endIsEstimated` is true when the end was worked out from the next item or the length. Call `$history->stop('wxyz')` when a source says that it stopped. An item that a source keeps naming for `quietAfter` past its length, or for more than a day, is no longer playing.
