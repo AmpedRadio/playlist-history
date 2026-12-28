@@ -92,7 +92,24 @@ Use the names in `$play->source`. Sources that are not in the list come last.
 
 ### Times
 
-All times are in UTC. `startIsEstimated` is true when the source did not say when an item started. `endIsEstimated` is true when the end was worked out from the next item or the length. Call `$history->stop('wxyz')` when a source says that it stopped. An item that a source keeps naming for `quietAfter` past its length, or for more than a day, is no longer playing.
+All times are saved and returned in UTC. `startIsEstimated` is true when the source did not say when an item started. `endIsEstimated` is true when the end was worked out from the next item or the length. Call `$history->stop('wxyz')` when a source says that it stopped. An item that a source keeps naming for `quietAfter` past its length, or for more than a day, is no longer playing.
+
+To show and search by the station's own clock, set its time zone:
+
+```php
+$history = new PlaylistHistory($storage, new HistoryConfig(
+    timeZone: new DateTimeZone('America/New_York'),
+    stationTimeZones: ['wxyz' => new DateTimeZone('America/Chicago')],
+));
+
+$local = $history->localTime('wxyz');
+$local->of($play->startedAt)->format('g:i A');
+
+$day = $local->day('2026-12-27'); // Or days('2026-12-01', '2026-12-31')
+$history->search(new PlayQuery('wxyz', from: $day->from, until: $day->until));
+```
+
+This also works on days when the clock changes, which have 23 or 25 hours.
 
 ### Titles with something extra
 
