@@ -169,7 +169,7 @@ final readonly class PlaylistHistory
      */
     public function search(PlayQuery $query): PlayPage
     {
-        return $this->storage->search($query);
+        return $this->storage->search($query->minimumPlayTime === null ? $query->withMinimumPlayTime($this->config->minimumPlayTime) : $query);
     }
 
     /**
@@ -220,7 +220,7 @@ final readonly class PlaylistHistory
         $olderThan = null;
 
         do {
-            $page = $this->search(new PlayQuery($station, from: $from, includeHidden: true, limit: 500, olderThan: $olderThan));
+            $page = $this->storage->search(new PlayQuery($station, from: $from, includeHidden: true, limit: 500, olderThan: $olderThan));
 
             foreach ($page->plays as $play) {
                 if ($play->songId === null && $this->link($play)->songId !== null) {

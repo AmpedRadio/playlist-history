@@ -141,6 +141,21 @@ abstract class PlayStorageTestCase extends TestCase
     }
 
     #[Test]
+    public function it_leaves_out_what_was_over_too_soon(): void
+    {
+        $this->storage->save($this->play('short', '12:00:00')->endingAt($this->time('12:00:09.999'), isEstimated: true));
+        $this->storage->save($this->play('long', '12:01:00')->endingAt($this->time('12:01:10'), isEstimated: true));
+        $this->storage->save($this->play('jingle', '12:02:00', type: ItemType::Jingle)->endingAt($this->time('12:02:05'), isEstimated: true));
+        $this->storage->save($this->play('midnight', '23:59:55')->endingAt($this->time('23:59:55')->modify('+20 seconds'), isEstimated: true));
+        $this->storage->save($this->play('playing', '23:59:59'));
+
+        self::assertSame(['playing', 'midnight', 'long'], $this->found(new PlayQuery('wxyz', minimumPlayTime: 10.0)));
+        self::assertSame(['playing', 'midnight', 'jingle', 'long'], $this->found(new PlayQuery('wxyz', types: ItemType::cases(), minimumPlayTime: 10.0)));
+        self::assertSame(['playing', 'midnight', 'long', 'short'], $this->found(new PlayQuery('wxyz', minimumPlayTime: 0.0)));
+        self::assertSame(['playing', 'midnight', 'long', 'short'], $this->found(new PlayQuery('wxyz')));
+    }
+
+    #[Test]
     public function it_returns_one_page_at_a_time(): void
     {
         foreach (['a' => '12:00:00', 'b' => '12:04:00', 'c' => '12:04:00', 'd' => '12:08:00'] as $id => $time) {

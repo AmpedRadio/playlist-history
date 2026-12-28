@@ -365,6 +365,35 @@ final class PlaylistHistoryTest extends TestCase
     }
 
     #[Test]
+    public function it_does_not_list_songs_that_were_skipped(): void
+    {
+        $this->history = new PlaylistHistory($this->storage, new HistoryConfig(minimumPlayTime: 20.0), $this->clock);
+        $this->report('12:00:00', 'A - One');
+        $this->report('12:03:00', 'B - Skipped');
+        self::assertSame('Skipped', $this->history->nowPlaying('wxyz')?->title);
+
+        $this->report('12:03:08', 'C - Three');
+
+        self::assertSame(['12:03:08 C - Three', '12:00:00 A - One'], $this->list());
+        self::assertCount(3, $this->history->search(new PlayQuery('wxyz', minimumPlayTime: 0.0))->plays);
+    }
+
+    #[Test]
+    #[TestWith([-1.0])]
+    #[TestWith([INF])]
+    public function it_refuses_a_play_time_that_makes_no_sense(float $seconds): void
+    {
+        foreach ([static fn() => new HistoryConfig(minimumPlayTime: $seconds), static fn() => new PlayQuery('wxyz', minimumPlayTime: $seconds)] as $create) {
+            try {
+                $create();
+                self::fail('It was accepted.');
+            } catch (InvalidArgumentException $exception) {
+                self::assertSame('minimumPlayTime may not be negative.', $exception->getMessage());
+            }
+        }
+    }
+
+    #[Test]
     public function it_searches_a_day_of_the_station(): void
     {
         $chicago = new DateTimeZone('America/Chicago');
