@@ -13,7 +13,7 @@ Notable changes to this project are documented here, following [Keep a Changelog
 - Read titles that are not "Artist - Title", such as those that start with the name of the channel, in a format you set per station.
 - Receive plays from programs that can call a web address, with the settings for RadioBOSS, RadioDJ, mAirList, PlayIt Live, PlayoutONE, MegaSeg, Radiologik DJ and ProppFrexx ONAIR.
 - Read what is playing from inside a stream, when there is no better source.
-- Receive plays from Zetta and AzuraCast, which send them, and from Radio.co, Icecast, SHOUTcast and AzuraCast by asking. Each has a page about its messages. Items that were missed are added when the source has a history.
+- Receive plays from Zetta and AzuraCast, which send them, and from Radio.co, Triton, Icecast, SHOUTcast and AzuraCast by asking. Each has a page about its messages. Items that were missed are added when the source has a history.
 - Link every play to its song in [Song Library](https://github.com/AmpedRadio/song-library), when you use it, and show the album, artwork and links it found. A song that is corrected there is right in the whole history.
 - Work out when an item ended, and mark every time that is estimated.
 - Put late reports and history lists in the right place.

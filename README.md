@@ -5,7 +5,7 @@ Records what a radio station or stream plays, and keeps a playlist history with 
 
 > Early development: there is no release yet, and settings and class names can still change.
 
-It understands [AzuraCast, Icecast, Radio.co, SHOUTcast and Zetta](docs/README.md), and [programs that can call a web address](docs/sources/web-request.md), such as RadioBOSS, RadioDJ, mAirList and PlayIt Live. It can also read the names [inside a stream](docs/sources/stream.md). You can also pass it plays from anywhere else. More sources and exports are planned.
+It understands [AzuraCast, Icecast, Radio.co, SHOUTcast, Triton and Zetta](docs/README.md), and [programs that can call a web address](docs/sources/web-request.md), such as RadioBOSS, RadioDJ, mAirList and PlayIt Live. It can also read the names [inside a stream](docs/sources/stream.md). You can also pass it plays from anywhere else. More sources and exports are planned.
 
 Many sources only send text such as "Artist - Title". [Track Metadata](https://github.com/AmpedRadio/track-metadata) splits and cleans it, and [Song Library](#albums-artwork-and-links) can fill in what is missing. The original text is always kept.
 
