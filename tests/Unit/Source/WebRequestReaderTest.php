@@ -143,6 +143,14 @@ final class WebRequestReaderTest extends TestCase
     }
 
     #[Test]
+    public function it_refuses_a_request_that_is_too_large(): void
+    {
+        $this->expectException(UnreadableMessageException::class);
+
+        new WebRequestReader()->read('wxyz', 'title=' . str_repeat('a', 1_000_000));
+    }
+
+    #[Test]
     #[TestWith([' '])]
     #[TestWith(['too long'])]
     public function it_needs_a_name_for_the_source(string $source): void

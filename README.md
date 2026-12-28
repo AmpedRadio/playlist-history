@@ -90,7 +90,7 @@ $history = new PlaylistHistory($storage, new HistoryConfig(
 ));
 ```
 
-- While the best source works, the others only fill in details that are missing. What they call an item, and slogans that only they show, are not saved.
+- While the best source works, the others only fill in an album, label or ISRC that is missing. What they call an item, its times, its kind, and slogans that only they show, are not saved.
 - When it goes silent, the next one takes over. That is `backupAfter` (2 minutes) after the last item should have ended. When the best source never says how long items are, and names each only once, it takes `quietAfter`.
 - When it returns, or sends its history later, its names and times replace those of the backup. An item is taken for the same one when both started within `startTolerance`. Slogans that a backup saved in the middle of a song stay, and you can hide those.
 - What you corrected or hid stays that way.

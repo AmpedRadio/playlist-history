@@ -55,9 +55,32 @@ final class PlaylistHistorySourcesTest extends TestCase
     public function it_fills_in_details_from_a_backup(): void
     {
         $this->report('12:00:00', 'studio', 'A - One');
-        $play = $this->report('12:00:20', 'stream', 'A - One', duration: 240.0, album: 'Album')->play;
+        $play = $this->report('12:00:20', 'stream', 'A - One', album: 'Album')->play;
 
-        self::assertSame(['studio', 'Album', 240.0], [$play->source, $play->album, $play->duration]);
+        self::assertSame(['studio', 'Album'], [$play->source, $play->album]);
+    }
+
+    #[Test]
+    public function it_does_not_let_a_backup_hide_or_end_what_the_best_source_plays(): void
+    {
+        $this->report('12:00:00', 'studio', 'A - One');
+        $this->clock->set('12:00:20');
+        $play = $this->history->record(new PlayReport(
+            station: 'wxyz',
+            source: 'stream',
+            title: 'A - One',
+            type: ItemType::Ad,
+            startedAt: new DateTimeImmutable('2026-12-27 11:50:00 UTC'),
+            endedAt: new DateTimeImmutable('2026-12-27 12:00:10 UTC'),
+            duration: 1.0,
+            category: 'SPOT',
+        ))->play;
+
+        self::assertSame(
+            [ItemType::Unknown, '12:00:00', null, null, null],
+            [$play->type, $play->startedAt->format('H:i:s'), $play->endedAt, $play->duration, $play->category],
+        );
+        self::assertSame('One', $this->history->nowPlaying('wxyz')?->title);
     }
 
     #[Test]

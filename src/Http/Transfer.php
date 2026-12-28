@@ -8,6 +8,7 @@ use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use CurlHandle;
 use CurlMultiHandle;
 use Psr\Http\Message\RequestInterface;
+use SensitiveParameter;
 
 /**
  * One answer that is coming in. It only moves on when somebody waits for more.
@@ -39,7 +40,10 @@ final class Transfer
 
     private ?string $error = null;
 
-    public function __construct(RequestInterface $request, float $maxTime)
+    /** Why we stopped it ourselves. */
+    private ?string $refusal = null;
+
+    public function __construct(#[SensitiveParameter] RequestInterface $request, float $maxTime)
     {
         $url = (string) $request->getUri();
         $lines = [];
@@ -150,7 +154,7 @@ final class Transfer
         $result = curl_multi_info_read($this->transfers)['result'] ?? null;
 
         if ($result !== CURLE_OK) {
-            $message = curl_error($this->curl);
+            $message = $this->refusal ?? curl_error($this->curl);
             $this->error = $message === '' ? 'The connection failed.' : $message;
         }
     }
@@ -163,12 +167,20 @@ final class Transfer
         $this->headerBytes += strlen($line);
 
         if ($this->headerBytes > self::MOST_HEADER_BYTES) {
+            $this->refusal = 'The headers are too long.';
+
             return 0;
         }
 
         if (preg_match('/^HTTP\/\S+ (\d{3})/', $line, $match) === 1) {
             $this->status = (int) $match[1];
             $this->headers = [];
+
+            if ($this->status > 599) {
+                $this->refusal = 'The answer has a status that does not exist.';
+
+                return 0;
+            }
         } elseif (trim($line) === '') {
             // Something like "103 Early Hints" comes before the real answer.
             $this->hasHeaders = $this->status >= 200;
@@ -181,6 +193,13 @@ final class Transfer
 
     private function addBytes(CurlHandle $curl, string $bytes): int
     {
+        // Such as after "101 Switching Protocols", which was not asked for.
+        if (! $this->hasHeaders) {
+            $this->refusal = 'The answer is not complete.';
+
+            return 0;
+        }
+
         $this->bytes .= $bytes;
 
         return strlen($bytes);

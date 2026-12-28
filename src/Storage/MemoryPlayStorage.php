@@ -81,7 +81,7 @@ final class MemoryPlayStorage implements PlayStorageInterface
             throw new InvalidArgumentException('olderThan is not a play of this station.');
         }
 
-        $words = explode(' ', PlainText::from($query->text));
+        $words = $query->words();
         $plays = $this->newestFirst($query->station, static fn(Play $play): bool => in_array($play->type, $query->types, true)
             && ($query->includeHidden || $play->hiddenAt === null)
             && ! ($query->minimumPlayTime !== null

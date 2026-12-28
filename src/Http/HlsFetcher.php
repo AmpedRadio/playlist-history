@@ -9,6 +9,7 @@ use AmpedRadio\PlaylistHistory\Exception\SourceUnavailableException;
 use AmpedRadio\TrackMetadata\Download\UrlPolicy;
 use Psr\Http\Client\ClientInterface;
 use RuntimeException;
+use SensitiveParameter;
 use Uri\Rfc3986\Uri;
 
 /**
@@ -38,18 +39,19 @@ final readonly class HlsFetcher
             throw new InvalidArgumentException('maxTime must be more than 0 seconds.');
         }
 
-        $this->opener = new UrlOpener($client ?? new StreamingClient($maxTime), $userAgent);
+        $this->opener = new UrlOpener($client, $userAgent);
     }
 
     /**
      * @param UrlPolicy $policy Which hosts may be asked.
      * @param Uri|null $from The playlist that the address is from.
+     * @param float|null $deadline When it has to be done, from microtime(true), if that is sooner than `maxTime` allows.
      *
      * @throws SourceUnavailableException
      */
-    public function fetch(string $url, UrlPolicy $policy, ?Uri $from = null): HlsFile
+    public function fetch(#[SensitiveParameter] string $url, UrlPolicy $policy, ?Uri $from = null, ?float $deadline = null): HlsFile
     {
-        $deadline = microtime(true) + $this->maxTime;
+        $deadline = min(microtime(true) + $this->maxTime, $deadline ?? INF);
         // Some servers compress playlists for everyone who does not refuse it.
         $opened = $this->opener->open($url, $policy, $deadline, $from, ['Accept-Encoding' => 'identity']);
         $body = $opened->response->getBody();
@@ -58,7 +60,7 @@ final readonly class HlsFetcher
         try {
             while (strlen($contents) < self::MOST_BYTES && ! $body->eof()) {
                 if (microtime(true) >= $deadline) {
-                    throw new SourceUnavailableException("{$opened->url->getHost()} took more than {$this->maxTime} seconds.");
+                    throw new SourceUnavailableException("{$opened->url->getHost()} took too long.");
                 }
 
                 $contents .= $body->read(min(65_536, self::MOST_BYTES - strlen($contents)));
@@ -68,7 +70,7 @@ final readonly class HlsFetcher
         } catch (SourceUnavailableException $exception) {
             throw $exception;
         } catch (RuntimeException $exception) {
-            $message = microtime(true) >= $deadline ? "{$opened->url->getHost()} took more than {$this->maxTime} seconds." : 'The stream stopped.';
+            $message = microtime(true) >= $deadline ? "{$opened->url->getHost()} took too long." : 'The stream stopped.';
 
             throw new SourceUnavailableException($message, previous: $exception);
         } finally {

@@ -15,6 +15,7 @@ use AmpedRadio\TrackMetadata\Download\UrlPolicy;
 use AmpedRadio\TrackMetadata\Exception\UrlNotAllowedException;
 use AmpedRadio\TrackMetadata\Name\TextDecoder;
 use Override;
+use SensitiveParameter;
 
 /**
  * Listens to a stream for a moment, to read what is playing.
@@ -35,6 +36,7 @@ final readonly class StreamSource implements SourceInterface
      * @throws InvalidArgumentException when it is not a web address, or has a password in it
      */
     public function __construct(
+        #[SensitiveParameter]
         private string $url,
         array $otherHosts = [],
         private StreamInfoFetcher $fetcher = new StreamInfoFetcher(),

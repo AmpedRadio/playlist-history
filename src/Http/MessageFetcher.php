@@ -10,6 +10,7 @@ use GuzzleHttp\Psr7\Request;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Asks a service for a message. Redirects are not followed, and an answer that is too large is refused.
@@ -38,7 +39,7 @@ final readonly class MessageFetcher
      * @throws InvalidArgumentException when the address is not one
      * @throws SourceUnavailableException
      */
-    public function fetch(string $url): string
+    public function fetch(#[SensitiveParameter] string $url): string
     {
         try {
             // A small compressed answer can become a very large one.

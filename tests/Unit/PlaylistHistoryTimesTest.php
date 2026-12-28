@@ -49,6 +49,23 @@ final class PlaylistHistoryTimesTest extends TestCase
     }
 
     #[Test]
+    public function it_refuses_more_than_a_few_items_with_the_same_start(): void
+    {
+        $refused = 0;
+
+        for ($number = 0; $number < 30; $number++) {
+            try {
+                $this->report('12:10:00', "A - Song {$number}", startedAt: '12:00:00', isPast: true);
+            } catch (UnusableTimeException) {
+                $refused++;
+            }
+        }
+
+        self::assertSame(10, $refused);
+        self::assertCount(20, $this->all());
+    }
+
+    #[Test]
     public function it_knows_short_items_again_when_the_clock_of_another_source_differs(): void
     {
         foreach (['one' => 0, 'two' => 12] as $source => $offset) {

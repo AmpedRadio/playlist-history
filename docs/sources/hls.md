@@ -34,6 +34,7 @@ $receiver->poll('wxyz', new HlsSource('https://stream.example.com/live.m3u8'));
   new HlsSource($url, fetcher: new HlsFetcher(userAgent: 'my-app/1.0'));
   ```
 
+- One look takes 15 seconds at most, with all of its files. `maxTime` changes that.
 - Never let visitors choose the address.
 
 ## Message

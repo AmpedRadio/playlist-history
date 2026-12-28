@@ -16,6 +16,7 @@ use AmpedRadio\PlaylistHistory\Play\PlayDetails;
 use AmpedRadio\PlaylistHistory\Play\PlayMatcher;
 use AmpedRadio\PlaylistHistory\Play\PlayReport;
 use AmpedRadio\PlaylistHistory\Play\RecordedPlay;
+use AmpedRadio\PlaylistHistory\Play\StationId;
 use AmpedRadio\PlaylistHistory\Play\UsedCategory;
 use AmpedRadio\PlaylistHistory\Play\UtcTime;
 use AmpedRadio\PlaylistHistory\Storage\PlayPage;
@@ -47,6 +48,9 @@ final readonly class PlaylistHistory
     /** Original messages can be large, so this is less than a search allows. */
     private const int PAGE = 100;
 
+    /** Items with the same start. More than a few come from a broken or hostile source. */
+    private const int MOST_AT_ONCE = 20;
+
     private PlayMatcher $matcher;
 
     /**
@@ -70,7 +74,7 @@ final readonly class PlaylistHistory
      *
      * The play is saved before the song library is used. If that fails, the next report or `linkSongs()` tries again.
      *
-     * @throws UnusableTimeException when a past item has no start time, or one in the future
+     * @throws UnusableTimeException when a past item has no start time, or one in the future, or too many items have the same start
      * @throws StorageException
      */
     public function record(PlayReport $report): RecordedPlay
@@ -122,10 +126,13 @@ final readonly class PlaylistHistory
      *
      * @return Play|null Null when nothing was playing, or it goes on.
      *
+     * @throws InvalidArgumentException when the station cannot be used
      * @throws StorageException
      */
     public function stop(string $station, ?DateTimeImmutable $at = null, ?string $source = null): ?Play
     {
+        StationId::check($station);
+
         return $this->storage->lock($station, function () use ($station, $at, $source): ?Play {
             $play = $this->storage->latest($station);
             $end = UtcTime::from($at ?? $this->now());
@@ -153,11 +160,12 @@ final readonly class PlaylistHistory
      *
      * @param list<ItemType> $types
      *
+     * @throws InvalidArgumentException when the station cannot be used
      * @throws StorageException
      */
     public function nowPlaying(string $station, array $types = ItemType::PUBLIC): ?Play
     {
-        $play = $this->storage->latest($station);
+        $play = $this->storage->latest(StationId::check($station));
         $now = $this->now();
 
         return $play === null
@@ -179,13 +187,24 @@ final readonly class PlaylistHistory
     }
 
     /**
+     * The first play that started after a time, also when it is hidden or not a song. This skips stretches without plays.
+     *
+     * @throws InvalidArgumentException when the station or the time cannot be used
+     * @throws StorageException
+     */
+    public function next(string $station, DateTimeImmutable $after): ?Play
+    {
+        return $this->storage->next(StationId::check($station), UtcTime::toSearch($after));
+    }
+
+    /**
      * The newest songs, including the one that is playing.
      *
      * @param int $limit From 1 to 500.
      *
      * @return list<Play>
      *
-     * @throws InvalidArgumentException when the limit is out of range
+     * @throws InvalidArgumentException when the station or the limit cannot be used
      * @throws StorageException
      */
     public function recent(string $station, int $limit = 20): array
@@ -242,6 +261,7 @@ final readonly class PlaylistHistory
      *
      * @return int How many were linked.
      *
+     * @throws InvalidArgumentException when the station or the time cannot be used
      * @throws StorageException
      */
     public function linkSongs(string $station, ?DateTimeImmutable $from = null): int
@@ -318,14 +338,16 @@ final readonly class PlaylistHistory
      *
      * @return list<UsedCategory>
      *
+     * @throws InvalidArgumentException when the station or the time cannot be used
      * @throws StorageException
      */
     public function categories(string $station, ?DateTimeImmutable $from = null): array
     {
+        StationId::check($station);
         $rules = $this->config->typeRulesFor($station);
         $used = [];
 
-        foreach ($this->storage->countCategories($station, $from === null ? null : UtcTime::from($from)) as $category => $plays) {
+        foreach ($this->storage->countCategories($station, $from === null ? null : UtcTime::toSearch($from)) as $category => $plays) {
             $used[] = new UsedCategory((string) $category, $plays, $rules->typeOfCategory((string) $category));
         }
 
@@ -341,10 +363,12 @@ final readonly class PlaylistHistory
      *
      * @return int How many plays got another type or other names.
      *
+     * @throws InvalidArgumentException when the station or the time cannot be used
      * @throws StorageException
      */
     public function applyRules(string $station, ?DateTimeImmutable $from = null): int
     {
+        StationId::check($station);
         [$rules, $formats] = [$this->config->typeRulesFor($station), $this->config->titleFormatsFor($station)];
         $changed = 0;
         $olderThan = null;
@@ -551,7 +575,8 @@ final readonly class PlaylistHistory
 
     private function extend(Play $play, PlayReport $report, ?DateTimeImmutable $startedAt, DateTimeImmutable $now, ?Play $previous, ?Play $next): Play
     {
-        $extended = $play->withDetailsFrom($report)->sortedBy($this->config->typeRulesFor($play->station));
+        $isBackup = $this->config->sourceRankingFor($play->station)->isBetter($play->source, $report->source);
+        $extended = $play->withDetailsFrom($report, $isBackup)->sortedBy($this->config->typeRulesFor($play->station));
 
         if (! $report->isPast && $this->storage->latest($play->station)?->id === $play->id) {
             // The source stopped for a moment, and went on with the same item.
@@ -565,13 +590,16 @@ final readonly class PlaylistHistory
         }
 
         // It was first noticed while it was already playing, and now a source says when it really started.
-        if ($startedAt !== null && $play->startIsEstimated && $play->id === $next?->id) {
+        if ($startedAt !== null && ! $isBackup && $play->startIsEstimated && $play->id === $next?->id) {
             $start = $this->freeStart($play->station, $startedAt);
             $extended = $extended->startingAt($start);
             $this->endPrevious($previous, $start);
         }
 
-        $extended = $this->withReportedEnd($extended, $report, $report->endedAt === null ? null : $this->storage->next($play->station, $play->startedAt));
+        if ($report->endedAt !== null && ! $isBackup) {
+            $extended = $this->withReportedEnd($extended, $report, $this->storage->next($play->station, $play->startedAt));
+        }
+
         $this->storage->save($extended);
 
         return $extended;
@@ -579,12 +607,22 @@ final readonly class PlaylistHistory
 
     /**
      * Two items can have the same start, when one was skipped right away. A millisecond keeps them in order.
+     *
+     * @throws UnusableTimeException when so many started at once that it cannot be right
      */
     private function freeStart(string $station, DateTimeImmutable $start): DateTimeImmutable
     {
-        // `latest()` never gives one that started after this time.
-        while ($this->storage->latest($station, $start)?->startedAt >= $start) {
-            $start = UtcTime::add($start, 0.001);
+        $plays = $this->storage->between($station, $start, UtcTime::add($start, self::MOST_AT_ONCE / 1000));
+
+        if (count($plays) >= self::MOST_AT_ONCE) {
+            throw new UnusableTimeException('Too many items started at the same moment.');
+        }
+
+        // The oldest come first, so the first gap is free.
+        foreach ($plays as $play) {
+            if (UtcTime::between($play->startedAt, $start) === 0.0) {
+                $start = UtcTime::add($start, 0.001);
+            }
         }
 
         return $start;
@@ -639,11 +677,11 @@ final readonly class PlaylistHistory
      */
     private function change(string $id, Closure $change): Play
     {
-        $station = $this->storage->find($id)->station ?? throw new PlayNotFoundException("There is no play with ID {$id}.");
+        $station = $this->storage->find($id)->station ?? throw new PlayNotFoundException('There is no play with this ID.');
 
         return $this->storage->lock($station, function () use ($id, $change): Play {
             // A source may have changed it while we waited.
-            $play = $this->storage->find($id) ?? throw new PlayNotFoundException("There is no play with ID {$id}.");
+            $play = $this->storage->find($id) ?? throw new PlayNotFoundException('There is no play with this ID.');
             $play = $change($play);
             $this->storage->save($play);
 

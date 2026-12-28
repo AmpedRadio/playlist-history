@@ -71,11 +71,17 @@ final readonly class Play
 
     /**
      * Fills in details that were missing. What is already known is kept, and so is everything a person corrected.
+     *
+     * @param bool $isBackup True when this play is from a better source. The kind of item and its length are then left alone, because those could hide or end it.
      */
     #[NoDiscard]
-    public function withDetailsFrom(PlayReport $report): self
+    public function withDetailsFrom(PlayReport $report, bool $isBackup = false): self
     {
-        $changes = ['duration' => $this->duration ?? $report->duration];
+        $changes = [];
+
+        if (! $isBackup) {
+            $changes['duration'] = $this->duration ?? $report->duration;
+        }
 
         if ($this->source === $report->source) {
             $changes['sourcePlayId'] = $this->sourcePlayId ?? $report->sourcePlayId;
@@ -84,10 +90,15 @@ final readonly class Play
 
         if ($this->correctedAt === null) {
             $changes += [
-                'reportedType' => $this->reportedType === ItemType::Unknown ? $report->type : $this->reportedType,
                 'album' => $this->album ?? $report->album,
                 'label' => $this->label ?? $report->label,
                 'isrc' => $this->isrc ?? $report->isrc,
+            ];
+        }
+
+        if ($this->correctedAt === null && ! $isBackup) {
+            $changes += [
+                'reportedType' => $this->reportedType === ItemType::Unknown ? $report->type : $this->reportedType,
                 'category' => $this->category ?? $report->category,
             ];
         }

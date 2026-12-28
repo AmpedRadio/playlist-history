@@ -14,6 +14,7 @@ use AmpedRadio\PlaylistHistory\Play\ItemType;
 use AmpedRadio\PlaylistHistory\Play\PlayReport;
 use AmpedRadio\PlaylistHistory\PlaylistHistory;
 use AmpedRadio\PlaylistHistory\Storage\MemoryPlayStorage;
+use AmpedRadio\PlaylistHistory\Tests\CountingPlayStorage;
 use DateTimeImmutable;
 use DateTimeZone;
 use Override;
@@ -78,6 +79,7 @@ final class CsvExportTest extends TestCase
     #[TestWith(['-M-', true, "'-M-"])]
     #[TestWith(['@home', true, "'@home"])]
     #[TestWith(['1+1=2', true, '1+1=2'])]
+    #[TestWith(["A;\u{200D}=1", true, "A;\u{200D}'=1"])]
     #[TestWith(['A;=1+1', true, "A;'=1+1"])]
     #[TestWith(['A;"=1+1"', true, "A;\"'=1+1\""])]
     #[TestWith(['A, -1|@B', true, "A, '-1|'@B"])]
@@ -145,6 +147,21 @@ final class CsvExportTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         new CsvFormat($columns, $separator);
+    }
+
+    #[Test]
+    public function it_skips_years_without_plays(): void
+    {
+        $storage = new CountingPlayStorage();
+        $this->history = new PlaylistHistory($storage, clock: $this->clock());
+        $this->play('1990-01-01 12:00:00', 'A - One');
+        $this->play('2026-12-27 12:00:00', 'B - Two', type: ItemType::Ad);
+        $this->play('2026-12-28 12:00:00', 'C - Three');
+        $storage->searches = 0;
+        $csv = $this->export('1980-01-01', '2030-12-31', new CsvFormat([CsvColumn::Date, CsvColumn::Title], hasByteOrderMark: false));
+
+        self::assertSame("Date,Title\r\n1990-01-01,One\r\n2026-12-28,Three\r\n", $csv);
+        self::assertLessThan(10, $storage->searches);
     }
 
     #[Test]

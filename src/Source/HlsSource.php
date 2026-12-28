@@ -21,6 +21,7 @@ use AmpedRadio\TrackMetadata\Exception\UrlNotAllowedException;
 use DateTimeImmutable;
 use Override;
 use Psr\Clock\ClockInterface;
+use SensitiveParameter;
 
 /**
  * Reads what is playing from an HLS stream, whose address mostly ends in ".m3u8".
@@ -40,16 +41,23 @@ final readonly class HlsSource implements SourceInterface
      * @param string $url The address of the playlist. Never let visitors choose it.
      * @param list<string> $otherHosts Other hosts that the stream uses, such as "*.example.com" or "example.com:8000".
      * @param int $pieces How many pieces of sound to look through when the playlist has no names, from 1 to 20. Take more for a station that only names a song when it starts.
+     * @param float $maxTime How many seconds one look at the stream may take in all.
      *
-     * @throws InvalidArgumentException when it is not a web address or has a password in it, or the number of pieces is out of range
+     * @throws InvalidArgumentException when it is not a web address or has a password in it, or a number is out of range
      */
     public function __construct(
+        #[SensitiveParameter]
         private string $url,
         array $otherHosts = [],
         private int $pieces = 3,
         private HlsFetcher $fetcher = new HlsFetcher(),
         private ClockInterface $clock = new SystemClock(),
+        private float $maxTime = 15.0,
     ) {
+        if (! is_finite($maxTime) || $maxTime <= 0.0) {
+            throw new InvalidArgumentException('maxTime must be more than 0 seconds.');
+        }
+
         if ($pieces < 1 || $pieces > self::MOST_PIECES) {
             throw new InvalidArgumentException('The number of pieces must be from 1 to ' . self::MOST_PIECES . '.');
         }
@@ -68,11 +76,12 @@ final readonly class HlsSource implements SourceInterface
     #[Override]
     public function latest(string $station): StationUpdate
     {
-        $file = $this->fetcher->fetch($this->url, $this->policy);
+        $deadline = microtime(true) + $this->maxTime;
+        $file = $this->fetcher->fetch($this->url, $this->policy, deadline: $deadline);
         $playlist = $this->playlist($file);
 
         if ($playlist->smallest !== null) {
-            $file = $this->fetcher->fetch($playlist->smallest, $this->policy, $file->url);
+            $file = $this->fetcher->fetch($playlist->smallest, $this->policy, $file->url, $deadline);
             $playlist = $this->playlist($file);
         }
 
@@ -85,7 +94,7 @@ final readonly class HlsSource implements SourceInterface
         return new StationUpdate($station, current: match (true) {
             isset($attributes['TITLE']) => $this->fromAttributes($station, $attributes),
             $this->newestDateRange($playlist) !== null => $this->fromDateRange($station, $this->newestDateRange($playlist)),
-            default => $this->fromSound($station, $playlist, $file) ?? $this->fromText($station, $playlist->text),
+            default => $this->fromSound($station, $playlist, $file, $deadline) ?? $this->fromText($station, $playlist->text),
         });
     }
 
@@ -157,7 +166,7 @@ final readonly class HlsSource implements SourceInterface
     /**
      * @throws SourceUnavailableException when none of the pieces can be downloaded
      */
-    private function fromSound(string $station, HlsPlaylist $playlist, HlsFile $file): ?PlayReport
+    private function fromSound(string $station, HlsPlaylist $playlist, HlsFile $file, float $deadline): ?PlayReport
     {
         if ($playlist->isEncrypted) {
             return null;
@@ -167,8 +176,12 @@ final readonly class HlsSource implements SourceInterface
         $wasRead = false;
 
         foreach (array_reverse(array_slice($playlist->segments, -$this->pieces)) as $segment) {
+            if (($wasRead || $failure !== null) && microtime(true) >= $deadline) {
+                break;
+            }
+
             try {
-                $tags = new Id3Reader()->read($this->fetcher->fetch($segment, $this->policy, $file->url)->contents);
+                $tags = new Id3Reader()->read($this->fetcher->fetch($segment, $this->policy, $file->url, $deadline)->contents);
                 $wasRead = true;
             } catch (SourceUnavailableException $exception) {
                 // The oldest pieces can be gone by the time we ask for them.

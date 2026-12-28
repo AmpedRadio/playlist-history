@@ -12,6 +12,7 @@ use Override;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use SensitiveParameter;
 
 /**
  * Gives an answer while it is still coming in, so that whoever reads it decides how much is enough.
@@ -28,7 +29,7 @@ final readonly class StreamingClient implements ClientInterface
     ) {}
 
     #[Override]
-    public function sendRequest(RequestInterface $request): ResponseInterface
+    public function sendRequest(#[SensitiveParameter] RequestInterface $request): ResponseInterface
     {
         $transfer = new Transfer($request, $this->maxTime);
 

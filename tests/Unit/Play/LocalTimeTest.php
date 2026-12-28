@@ -52,6 +52,9 @@ final class LocalTimeTest extends TestCase
     #[TestWith(['2026-2-1'])]
     #[TestWith(['12/27/2026'])]
     #[TestWith(['today'])]
+    #[TestWith(['9999-12-31'])]
+    #[TestWith(['1000-12-31'])]
+    #[TestWith(['0000-01-01'])]
     #[TestWith(["2026-12-27\n"])]
     #[TestWith([''])]
     public function it_refuses_text_that_is_not_a_date(string $date): void
@@ -65,7 +68,7 @@ final class LocalTimeTest extends TestCase
     public function it_refuses_a_last_day_before_the_first(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageIs('The last day, 2026-12-26, is before the first, 2026-12-27.');
+        $this->expectExceptionMessageIs('The last day is before the first.');
 
         new LocalTime(new DateTimeZone('UTC'))->days('2026-12-27', '2026-12-26');
     }
