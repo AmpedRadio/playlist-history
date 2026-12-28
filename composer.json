@@ -15,7 +15,7 @@
         "ext-libxml": "*",
         "ext-mbstring": "*",
         "ext-pdo": "*",
-        "ampedradio/track-metadata": "^0.2",
+        "ampedradio/track-metadata": "^0.2.1",
         "guzzlehttp/guzzle": "^7.19.1 || ^8.8.1",
         "guzzlehttp/psr7": "^2.13.8 || ^3.8",
         "psr/clock": "^1.0",
