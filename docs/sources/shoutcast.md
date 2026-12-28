@@ -57,7 +57,7 @@ Not read: `metadata`, which only repeated the title on the servers that were che
 
 - There is no length, album, ISRC or kind of item.
 - Without the history, the start time is when a new text was first seen.
-- Everything the stream shows is saved, such as slogans and jingles, and shown until you hide or correct it.
+- Everything the stream shows is saved, such as slogans and jingles, and shown until you add it to the `titles` of `TypeRules`.
 - A stream number that does not exist looks the same as a station that is off air.
 - SHOUTcast 1 does not have these pages, and is not supported.
 

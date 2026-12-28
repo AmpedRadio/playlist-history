@@ -101,7 +101,7 @@ final readonly class Play
     public function sortedBy(TypeRules $rules): self
     {
         return $this->correctedAt === null
-            ? clone($this, ['type' => $rules->typeOf($this->reportedType, $this->category, $this->duration)])
+            ? clone($this, ['type' => $rules->typeOf($this->reportedType, $this->category, $this->duration, $this->originalTitle, $this->originalArtist)])
             : $this;
     }
 
