@@ -54,7 +54,7 @@ The `payload` only has the fields about the stream itself. The full message can 
 
 - The station is off air when the server does not have the stream. A wrong mount point looks the same, so check `nowPlaying()` after you set it up.
 - There is no start time, length, album, ISRC, kind of item or history. Items played while you were not asking are missed.
-- Everything the stream shows is saved, such as slogans and web addresses, and shown until you hide or correct it.
+- Everything the stream shows is saved, such as slogans and web addresses, and shown until you add it to the `titles` of `TypeRules`.
 - Version 2.5 calls this page deprecated, but still has it.
 
 ## Official documentation

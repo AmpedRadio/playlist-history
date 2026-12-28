@@ -15,6 +15,8 @@ final class PlayReportTest extends TestCase
 {
     #[Test]
     #[TestWith([null, 'Santana - Smooth', 'Santana', 'Smooth'])]
+    #[TestWith([null, 'Santana - Smooth (Remix)', 'Santana', 'Smooth (Remix)'])]
+    #[TestWith([null, 'Santana - Smooth - 2011 Remaster', 'Santana', 'Smooth - 2011 Remaster'])]
     #[TestWith([null, 'Smooth - Live', null, 'Smooth - Live'])]
     #[TestWith([null, 'Morning Show', null, 'Morning Show'])]
     #[TestWith(['Santana', 'Smooth - Part 2', 'Santana', 'Smooth - Part 2'])]

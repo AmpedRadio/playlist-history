@@ -93,14 +93,16 @@ $history = new PlaylistHistory($storage, new HistoryConfig(
     typeRules: new TypeRules(
         categories: ['GOLD' => ItemType::Song, 'K7' => ItemType::Ad],
         minimumSongLength: 30.0,
+        titles: ['JINGLE -*' => ItemType::Jingle, '*wxyz.example*' => ItemType::Promo],
     ),
 ));
 ```
 
-1. Your own `categories` come first.
-2. Then the `type` in the report, if the source is clear about it.
-3. Then the default categories, such as "commercial", "promo", "jingle" and "news".
-4. Then the length. An item reported as shorter than `minimumSongLength`, 30 seconds by default, is `Other`. A song that was cut short is still a song.
+1. Your own `titles` come first, for streams that send slogans and jingles like songs. `*` stands for any text. Be precise: `JINGLE*` also fits "Jingle Bells".
+2. Then your own `categories`.
+3. Then the `type` in the report, if the source is clear about it.
+4. Then the default categories, such as "commercial", "promo", "jingle" and "news".
+5. Then the length. An item reported as shorter than `minimumSongLength`, 30 seconds by default, is `Other`. A song that was cut short is still a song.
 
 Use `stationTypeRules` when stations need different rules. To find categories without a rule, and to sort the history again after changing the rules:
 

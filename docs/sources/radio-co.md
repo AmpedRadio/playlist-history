@@ -61,7 +61,7 @@ Not read: `history` in `/status`, because it has no times, and `source`, `collab
 
 ## Good to know
 
-- There is no length, album, ISRC or kind of item. Ads and jingles are saved as unknown, and shown, until you correct them.
+- There is no length, album, ISRC or kind of item. Ads and jingles are saved as unknown, and shown, until you add them to the `titles` of `TypeRules`.
 - The artwork can be the station's logo when Radio.co does not know the song.
 - A station's feed can get stuck on one item while the stream goes on. That item stops being "now playing" after a day.
 

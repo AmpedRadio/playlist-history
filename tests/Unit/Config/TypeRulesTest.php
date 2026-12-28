@@ -34,6 +34,62 @@ final class TypeRulesTest extends TestCase
     }
 
     #[Test]
+    #[TestWith(['JINGLE - Summer 04', '', ItemType::Jingle], 'the start')]
+    #[TestWith(['jingle - summer', '', ItemType::Jingle], 'another case')]
+    #[TestWith(['Jingle Bells', '', ItemType::Unknown], 'only part of the start')]
+    #[TestWith(['Listen on WXYZ.example now', '', ItemType::Promo], 'in the middle')]
+    #[TestWith(['WXYZ-example', '', ItemType::Unknown], 'a dot is a dot')]
+    #[TestWith(['Summer 04', 'Jingle', ItemType::Jingle], 'the artist by itself')]
+    #[TestWith(['Now Playing', 'WXYZ', ItemType::Other], 'only the title')]
+    #[TestWith(['Now Playing Tonight', '', ItemType::Unknown], 'more than the whole title')]
+    #[TestWith(['ÉMISSION du soir', '', ItemType::Talk], 'other letters')]
+    #[TestWith(['Jingle - wxyz.example', '', ItemType::Jingle], 'the first one that fits')]
+    #[TestWith(['100', '', ItemType::Song], 'a number')]
+    #[TestWith(['', '', ItemType::Unknown], 'no title')]
+    public function it_knows_items_by_their_title(string $title, string $artist, ItemType $expected): void
+    {
+        $rules = new TypeRules(titles: [
+            'JINGLE -*' => ItemType::Jingle,
+            '*wxyz.example*' => ItemType::Promo,
+            'Now Playing' => ItemType::Other,
+            'émission*' => ItemType::Talk,
+            '100' => ItemType::Song,
+        ]);
+
+        self::assertSame($expected, $rules->typeOf(ItemType::Unknown, null, null, $title, $artist));
+    }
+
+    #[Test]
+    public function it_believes_a_title_before_everything_else(): void
+    {
+        $rules = new TypeRules(['Gold' => ItemType::Song], titles: ['*wxyz*' => ItemType::Promo]);
+
+        self::assertSame(ItemType::Promo, $rules->typeOf(ItemType::Song, 'Gold', 200.0, 'This is WXYZ'));
+        self::assertSame(ItemType::Song, $rules->typeOfCategory('Gold'));
+    }
+
+    #[Test]
+    public function it_stays_fast_with_many_stars(): void
+    {
+        $rules = new TypeRules(titles: [str_repeat('*a', 30) . '*b' => ItemType::Promo]);
+        $start = microtime(true);
+
+        self::assertSame(ItemType::Unknown, $rules->typeOf(ItemType::Unknown, null, null, str_repeat('a', 500)));
+        self::assertLessThan(1.0, microtime(true) - $start);
+    }
+
+    #[Test]
+    #[TestWith([''])]
+    #[TestWith(['*'])]
+    #[TestWith([' ** '])]
+    public function it_refuses_a_title_that_fits_everything(string $title): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new TypeRules(titles: [$title => ItemType::Promo]);
+    }
+
+    #[Test]
     public function it_can_ignore_the_length(): void
     {
         self::assertSame(ItemType::Unknown, new TypeRules(minimumSongLength: 0.0)->typeOf(ItemType::Unknown, null, 1.0));

@@ -303,6 +303,18 @@ final class PlaylistHistoryTest extends TestCase
     }
 
     #[Test]
+    public function it_sorts_the_history_again_by_title(): void
+    {
+        $this->report('12:00:00', 'JINGLE - Summer 04');
+        $this->report('12:00:10', 'A - One');
+        $this->useRules(new HistoryConfig(typeRules: new TypeRules(titles: ['JINGLE -*' => ItemType::Jingle])));
+
+        self::assertSame(1, $this->history->applyTypeRules('wxyz'));
+        self::assertSame(['12:00:10 A - One'], $this->list());
+        self::assertSame(ItemType::Jingle, $this->report('12:03:00', 'JINGLE - Summer 05')->play->type);
+    }
+
+    #[Test]
     public function it_sorts_more_plays_than_fit_on_one_page(): void
     {
         for ($number = 0; $number < 501; $number++) {
