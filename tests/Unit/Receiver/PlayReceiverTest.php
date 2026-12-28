@@ -97,6 +97,20 @@ final class PlayReceiverTest extends TestCase
     }
 
     #[Test]
+    public function it_reads_the_newest_items_of_a_very_long_list(): void
+    {
+        $start = new DateTimeImmutable('2026-12-27 01:00:00 UTC');
+        $past = array_map(
+            static fn(int $number): PlayReport => new PlayReport('wxyz', 'test', "Song {$number}", startedAt: $start->modify("+{$number} minutes"), isPast: true),
+            range(0, 509),
+        );
+        $added = $this->receiver->receive(new StationUpdate('wxyz', past: $past));
+
+        self::assertCount(500, $added);
+        self::assertSame(['Song 509', 'Song 10'], [$added[0]->play->title, $added[499]->play->title]);
+    }
+
+    #[Test]
     public function it_skips_past_items_from_the_future(): void
     {
         $past = array_map(

@@ -28,7 +28,7 @@ final readonly class StreamInfoFetcher
     private UrlOpener $opener;
 
     /**
-     * @param ClientInterface|null $client Your own has to give the answer while it is still coming in, and not follow redirects.
+     * @param ClientInterface|null $client Your own has to give the answer while it is still coming in, and not follow redirects. It needs a time limit that includes the headers.
      * @param string $userAgent Name your app, so that a station can tell who is listening.
      * @param float $maxTime About how many seconds it may take in all.
      *
@@ -43,7 +43,7 @@ final readonly class StreamInfoFetcher
             throw new InvalidArgumentException('maxTime must be more than 0 seconds.');
         }
 
-        $this->opener = new UrlOpener($client ?? UrlOpener::client($maxTime), $userAgent);
+        $this->opener = new UrlOpener($client ?? new StreamingClient($maxTime), $userAgent);
     }
 
     /**
@@ -119,7 +119,12 @@ final readonly class StreamInfoFetcher
                 return null;
             }
 
-            $more = $body->read(min(8_192, $length - strlen($bytes)));
+            try {
+                $more = $body->read(min(8_192, $length - strlen($bytes)));
+            } catch (RuntimeException $exception) {
+                // The client's own time limit ends a stream that went quiet.
+                return microtime(true) >= $deadline ? null : throw $exception;
+            }
 
             if ($more === '' && $body->eof()) {
                 throw new SourceUnavailableException('The stream stopped.');

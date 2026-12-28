@@ -17,6 +17,9 @@ final readonly class Id3Reader
 
     private const int HEADER = 10;
 
+    /** In bytes. */
+    private const int LONGEST_TEXT = 10_000;
+
     /** Pictures can be large, but this is only about names. */
     private const int LARGEST_TAG = 1_000_000;
 
@@ -29,8 +32,12 @@ final readonly class Id3Reader
         $tags = [];
 
         foreach ($isTransportStream ? $this->channels($sound) : [$sound] as $bytes) {
-            for ($at = strpos($bytes, 'ID3'); $at !== false; $at = strpos($bytes, 'ID3', $at + 3)) {
-                $texts = $this->tag($bytes, $at);
+            $at = strpos($bytes, 'ID3');
+
+            while ($at !== false) {
+                // Going on after the tag keeps one from being read again as part of another.
+                [$texts, $end] = $this->tag($bytes, $at);
+                $at = strpos($bytes, 'ID3', $end);
 
                 if ($texts !== []) {
                     $tags[] = $texts;
@@ -65,7 +72,7 @@ final readonly class Id3Reader
     }
 
     /**
-     * @return array<string, string> Empty when these bytes only look like a tag.
+     * @return array{array<string, string>, int} The texts, and where the tag ends. No texts when these bytes only look like a tag.
      */
     private function tag(string $bytes, int $at): array
     {
@@ -73,7 +80,7 @@ final readonly class Id3Reader
 
         // Version 2.3 or 2.4, without the rare options that change how the rest is read.
         if (preg_match('/^ID3([\x03\x04])\x00[\x00-\x3F]([\x00-\x7F]{4})$/Ds', $header, $match) !== 1) {
-            return [];
+            return [[], $at + 3];
         }
 
         $size = $this->sevenBits($match[2]);
@@ -97,7 +104,7 @@ final readonly class Id3Reader
                 break;
             }
 
-            if ($name[0] === 'T') {
+            if ($name[0] === 'T' && $length <= self::LONGEST_TEXT) {
                 $parts = $this->texts(substr($bytes, $at + self::HEADER, $length));
 
                 if ($name === 'TXXX') {
@@ -108,7 +115,7 @@ final readonly class Id3Reader
             }
         }
 
-        return $texts;
+        return [$texts, min($at, strlen($bytes))];
     }
 
     /**

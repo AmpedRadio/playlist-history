@@ -11,7 +11,7 @@ Many sources only send text such as "Artist - Title". [Track Metadata](https://g
 
 ## Requirements
 
-- PHP 8.5+ with the `ctype`, `dom`, `mbstring` and `pdo` extensions
+- PHP 8.5+ with the `ctype`, `curl`, `dom`, `mbstring` and `pdo` extensions
 - SQLite, MySQL, MariaDB or PostgreSQL, unless you bring your own storage
 
 ## Usage
@@ -235,7 +235,7 @@ new CsvExport($history, new CsvFormat(
 ));
 ```
 
-Names come from outside, and a spreadsheet would run one that starts with "=" as a formula. Those get a `'` in front, and so do harmless ones such as "+44". Turn that off with `escapesFormulas: false` when only other software reads the file.
+Names come from outside, and a spreadsheet would run one that starts with "=" as a formula. Those get a `'` in front, and so do harmless ones such as "+44". The same goes for a sign after a comma or semicolon, where another spreadsheet may start a new cell. Turn that off with `escapesFormulas: false` when only other software reads the file.
 
 ### Corrections
 

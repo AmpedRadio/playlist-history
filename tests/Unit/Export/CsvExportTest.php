@@ -78,6 +78,11 @@ final class CsvExportTest extends TestCase
     #[TestWith(['-M-', true, "'-M-"])]
     #[TestWith(['@home', true, "'@home"])]
     #[TestWith(['1+1=2', true, '1+1=2'])]
+    #[TestWith(['A;=1+1', true, "A;'=1+1"])]
+    #[TestWith(['A;"=1+1"', true, "A;\"'=1+1\""])]
+    #[TestWith(['A, -1|@B', true, "A, '-1|'@B"])]
+    #[TestWith(['＝1+1', true, "'＝1+1"])]
+    #[TestWith(['Rock, Paper; Scissors', true, 'Rock, Paper; Scissors'])]
     #[TestWith(['=1+1', false, '=1+1'])]
     public function it_makes_formulas_harmless(string $title, bool $escapesFormulas, string $expected): void
     {

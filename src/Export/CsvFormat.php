@@ -22,7 +22,7 @@ final readonly class CsvFormat
      * @param string $dateFormat For PHP's `date()`.
      * @param string $timeFormat For PHP's `date()`.
      * @param bool $hasByteOrderMark Without this, Excel shows "BeyoncÃ©". Turn it off for software that trips over it.
-     * @param bool $escapesFormulas A song title such as "=1+1" is a formula to a spreadsheet, and a harmful one can send your data away. This puts a "'" in front of such texts. Only turn it off when the file is never opened in a spreadsheet.
+     * @param bool $escapesFormulas A song title such as "=1+1" is a formula to a spreadsheet, and a harmful one can send your data away. This puts a "'" in front of such texts, also after a character that can separate cells. Only turn it off when the file is never opened in a spreadsheet.
      *
      * @throws InvalidArgumentException when there are no columns, or the separator cannot be one
      */

@@ -146,7 +146,12 @@ final readonly class CsvExport
     {
         $text ??= '';
 
-        return $this->format->escapesFormulas && preg_match('/^[=+\-@\t\r]/', $text) === 1 ? "'{$text}" : $text;
+        if (! $this->format->escapesFormulas) {
+            return $text;
+        }
+
+        // A spreadsheet that expects another separator starts a new cell in the middle of a name. Some know wide signs too.
+        return preg_replace('/(^|[;,|\t\r\n])(["\s]*)([=+\-@＝＋－＠])/u', "$1$2'$3", $text) ?? "'{$text}";
     }
 
     /**
