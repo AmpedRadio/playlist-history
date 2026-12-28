@@ -3,7 +3,7 @@ Playlist History
 
 Records what a radio station or stream plays, and keeps a playlist history with what is playing now.
 
-> Early development: there is no release yet, and settings and class names can still change.
+> Early development: settings and class names can still change before version 1.0.
 
 It understands [AzuraCast, Icecast, LibreTime and Airtime, Radio.co, SHOUTcast, Triton and Zetta](docs/README.md), and [programs that can call a web address](docs/sources/web-request.md), such as Rivendell, RadioBOSS, RadioDJ, mAirList and PlayIt Live. It can also read the names inside [a stream](docs/sources/stream.md), and inside [HLS](docs/sources/hls.md). You can also pass it plays from anywhere else.
 
@@ -13,6 +13,12 @@ Many sources only send text such as "Artist - Title". [Track Metadata](https://g
 
 - PHP 8.5+ with the `ctype`, `curl`, `dom`, `mbstring` and `pdo` extensions
 - SQLite, MySQL, MariaDB or PostgreSQL, unless you bring your own storage
+
+## Installation
+
+```bash
+composer require ampedradio/playlist-history
+```
 
 ## Usage
 
