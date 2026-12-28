@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AmpedRadio\PlaylistHistory\Http;
+
+use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
+use AmpedRadio\PlaylistHistory\Exception\SourceUnavailableException;
+use AmpedRadio\TrackMetadata\Download\UrlPolicy;
+use Psr\Http\Client\ClientInterface;
+use RuntimeException;
+use Uri\Rfc3986\Uri;
+
+/**
+ * Downloads the playlists and pieces of sound that an HLS stream is made of.
+ *
+ * A playlist can name any address, so it is only followed to hosts that you list.
+ */
+final readonly class HlsFetcher
+{
+    private const int MOST_BYTES = 2_000_000;
+
+    private UrlOpener $opener;
+
+    /**
+     * @param ClientInterface|null $client Your own should have a time limit, and not follow redirects.
+     * @param string $userAgent Name your app, so that a station can tell who is listening.
+     * @param float $maxTime About how many seconds one file may take. One look at a stream mostly needs one to five files.
+     *
+     * @throws InvalidArgumentException when the time makes no sense
+     */
+    public function __construct(
+        ?ClientInterface $client = null,
+        string $userAgent = 'playlist-history',
+        private float $maxTime = 5.0,
+    ) {
+        if (! is_finite($maxTime) || $maxTime <= 0.0) {
+            throw new InvalidArgumentException('maxTime must be more than 0 seconds.');
+        }
+
+        $this->opener = new UrlOpener($client ?? UrlOpener::client($maxTime), $userAgent);
+    }
+
+    /**
+     * @param UrlPolicy $policy Which hosts may be asked.
+     * @param Uri|null $from The playlist that the address is from.
+     *
+     * @throws SourceUnavailableException
+     */
+    public function fetch(string $url, UrlPolicy $policy, ?Uri $from = null): HlsFile
+    {
+        $deadline = microtime(true) + $this->maxTime;
+        // Some servers compress playlists for everyone who does not refuse it.
+        $opened = $this->opener->open($url, $policy, $deadline, $from, ['Accept-Encoding' => 'identity']);
+        $body = $opened->response->getBody();
+        $contents = '';
+
+        try {
+            while (strlen($contents) < self::MOST_BYTES && ! $body->eof()) {
+                if (microtime(true) >= $deadline) {
+                    throw new SourceUnavailableException("{$opened->url->getHost()} took more than {$this->maxTime} seconds.");
+                }
+
+                $contents .= $body->read(min(65_536, self::MOST_BYTES - strlen($contents)));
+            }
+
+            return new HlsFile($opened->url, $contents, strlen($contents) < self::MOST_BYTES);
+        } catch (SourceUnavailableException $exception) {
+            throw $exception;
+        } catch (RuntimeException $exception) {
+            throw new SourceUnavailableException('The stream stopped.', previous: $exception);
+        } finally {
+            $body->close();
+        }
+    }
+}

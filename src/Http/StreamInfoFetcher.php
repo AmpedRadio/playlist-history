@@ -9,14 +9,7 @@ use AmpedRadio\PlaylistHistory\Exception\PlaylistHistoryExceptionInterface;
 use AmpedRadio\PlaylistHistory\Exception\SourceUnavailableException;
 use AmpedRadio\PlaylistHistory\Exception\UnreadableMessageException;
 use AmpedRadio\TrackMetadata\Download\UrlPolicy;
-use AmpedRadio\TrackMetadata\Exception\UrlNotAllowedException;
-use GuzzleHttp\Client;
-use GuzzleHttp\Handler\StreamHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Psr7\Request;
-use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
-use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 
@@ -30,11 +23,9 @@ use RuntimeException;
  */
 final readonly class StreamInfoFetcher
 {
-    private const int MOST_REDIRECTS = 5;
-
     private const int MOST_BYTES = 1_000_000;
 
-    private ClientInterface $client;
+    private UrlOpener $opener;
 
     /**
      * @param ClientInterface|null $client Your own has to give the answer while it is still coming in, and not follow redirects.
@@ -45,23 +36,14 @@ final readonly class StreamInfoFetcher
      */
     public function __construct(
         ?ClientInterface $client = null,
-        private string $userAgent = 'playlist-history',
+        string $userAgent = 'playlist-history',
         private float $maxTime = 15.0,
     ) {
         if (! is_finite($maxTime) || $maxTime <= 0.0) {
             throw new InvalidArgumentException('maxTime must be more than 0 seconds.');
         }
 
-        // Guzzle's usual handler would wait for the end of the stream.
-        $this->client = $client ?? new Client([
-            'handler' => HandlerStack::create(new StreamHandler()),
-            'stream' => true,
-            'allow_redirects' => false,
-            'decode_content' => false,
-            'timeout' => $maxTime,
-            // One read that hangs cannot use much more than the time there is.
-            'read_timeout' => min($maxTime, 5.0),
-        ]);
+        $this->opener = new UrlOpener($client ?? UrlOpener::client($maxTime), $userAgent);
     }
 
     /**
@@ -75,7 +57,7 @@ final readonly class StreamInfoFetcher
     public function fetch(string $url, UrlPolicy $policy): string
     {
         $deadline = microtime(true) + $this->maxTime;
-        $response = $this->open($url, $policy, $deadline);
+        $response = $this->opener->open($url, $policy, $deadline, headers: ['Icy-MetaData' => '1'])->response;
         $body = $response->getBody();
 
         try {
@@ -93,42 +75,6 @@ final readonly class StreamInfoFetcher
         } finally {
             $body->close();
         }
-    }
-
-    private function open(string $url, UrlPolicy $policy, float $deadline): ResponseInterface
-    {
-        $from = null;
-
-        for ($redirects = 0; $redirects <= self::MOST_REDIRECTS && microtime(true) < $deadline; $redirects++) {
-            try {
-                $from = $policy->check($url, $from);
-            } catch (UrlNotAllowedException $exception) {
-                throw new SourceUnavailableException("The stream sent us to another address, which was not followed. {$exception->getMessage()}", previous: $exception);
-            }
-
-            $host = $from->getHost();
-
-            try {
-                $response = $this->client->sendRequest(new Request('GET', $from->toString(), ['Icy-MetaData' => '1', 'User-Agent' => $this->userAgent]));
-            } catch (ClientExceptionInterface $exception) {
-                throw new SourceUnavailableException("{$host} could not be reached, or gave an answer that is not HTTP.", previous: $exception);
-            }
-
-            $status = $response->getStatusCode();
-
-            if ($status === 200) {
-                return $response;
-            }
-
-            $response->getBody()->close();
-            $url = $response->getHeaderLine('Location');
-
-            if (! in_array($status, [301, 302, 303, 307, 308], true) || $url === '') {
-                throw new SourceUnavailableException("{$host} answered with status {$status}.");
-            }
-        }
-
-        throw new SourceUnavailableException('The stream sent us to another address too many times, or took too long.');
     }
 
     /**

@@ -5,6 +5,7 @@ Each page says how plays arrive, what the messages look like, which fields are r
 | Source | How plays arrive | Start time | Length | Kind of item | Missed plays |
 |---|---|---|---|---|---|
 | [AzuraCast](sources/azuracast.md) | Sent to you, or you ask | Yes | Yes | The playlist's name | Last few items, in the same message |
+| [HLS](sources/hls.md), for streams that end in `.m3u8` | You look at the newest part | Sometimes | Sometimes | Ads, sometimes | No |
 | [Icecast](sources/icecast.md) | You ask | When first seen | No | No | No |
 | [LibreTime and Airtime](sources/libretime.md) | You ask | Yes | Yes | The station's own track types | The last item |
 | [Radio.co](sources/radio-co.md) | You ask | Yes | No | No | Last 20 items |
