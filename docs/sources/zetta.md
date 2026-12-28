@@ -7,6 +7,8 @@
 Zetta sends a message when an item starts. Version 4.2 and later can send it as an HTTP `POST` request:
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\ZettaReader;
+
 $receiver->receive(new ZettaReader()->read('wxyz', $requestBody));
 ```
 

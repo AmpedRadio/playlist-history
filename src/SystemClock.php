@@ -10,6 +10,8 @@ use Psr\Clock\ClockInterface;
 
 /**
  * The computer's own clock.
+ *
+ * @internal
  */
 final readonly class SystemClock implements ClockInterface
 {

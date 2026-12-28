@@ -7,6 +7,8 @@
 Rivendell sends them, with the script `pypad_urlwrite` that comes with it. Your address receives them as described in [web requests](web-request.md):
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\WebRequestReader;
+
 if (! hash_equals($password, (string) ($_SERVER['PHP_AUTH_PW'] ?? ''))) {
     http_response_code(401);
     exit;

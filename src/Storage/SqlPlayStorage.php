@@ -286,12 +286,13 @@ final class SqlPlayStorage implements PlayStorageInterface
     }
 
     #[Override]
-    public function countCategories(string $station, DateTimeImmutable $from): array
+    public function countCategories(string $station, ?DateTimeImmutable $from = null): array
     {
         $statement = $this->run(
-            "SELECT category, COUNT(*) FROM {$this->prefix}plays WHERE station = ? AND started_at >= ? AND category IS NOT NULL"
+            "SELECT category, COUNT(*) FROM {$this->prefix}plays WHERE station = ? AND category IS NOT NULL"
+                . ($from === null ? '' : ' AND started_at >= ?')
                 . ' GROUP BY category ORDER BY COUNT(*) DESC, category',
-            [$station, $this->time($from)],
+            $from === null ? [$station] : [$station, $this->time($from)],
         );
         $counts = [];
 

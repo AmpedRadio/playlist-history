@@ -11,6 +11,8 @@ use DOMException;
 
 /**
  * Reads XML messages without trusting what is in them.
+ *
+ * @internal
  */
 final readonly class XmlMessage
 {

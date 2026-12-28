@@ -14,6 +14,8 @@ use Uri\Rfc3986\Uri;
 
 /**
  * Opens the address of a stream, and follows it only to hosts that are listed.
+ *
+ * @internal
  */
 final readonly class UrlOpener
 {

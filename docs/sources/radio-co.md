@@ -12,6 +12,8 @@ GET https://public.radio.co/stations/{station}/history
 ```
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\RadioCoSource;
+
 $receiver->poll('wxyz', new RadioCoSource('s7ee52dd88'));
 ```
 

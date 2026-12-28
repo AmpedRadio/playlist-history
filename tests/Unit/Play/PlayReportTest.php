@@ -69,10 +69,27 @@ final class PlayReportTest extends TestCase
     }
 
     #[Test]
+    #[TestWith([604_800.0, 604_800.0])]
+    #[TestWith([604_801.0, null])]
+    public function it_believes_a_length_of_up_to_a_week(float $duration, ?float $expected): void
+    {
+        self::assertSame($expected, new PlayReport('wxyz', 'test', 'Song', duration: $duration)->duration);
+    }
+
+    #[Test]
+    #[TestWith(['9000-06-01', false])]
+    #[TestWith(['9001-06-01', true])]
+    public function it_leaves_out_a_year_that_databases_cannot_save(string $day, bool $isLeftOut): void
+    {
+        self::assertSame($isLeftOut, new PlayReport('wxyz', 'test', 'Song', startedAt: new DateTimeImmutable("{$day} UTC"))->startedAt === null);
+    }
+
+    #[Test]
     #[TestWith(['', 'test', 'Song'])]
     #[TestWith(['wxyz', ' ', 'Song'])]
     #[TestWith(['wxyz', 'test', " \0"])]
     #[TestWith(["wx\xFFyz", 'test', 'Song'])]
+    #[TestWith([' wxyz', 'test', 'Song'])]
     public function it_needs_a_station_a_source_and_a_title(string $station, string $source, string $title): void
     {
         $this->expectException(InvalidArgumentException::class);

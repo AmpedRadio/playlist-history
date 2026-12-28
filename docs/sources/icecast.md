@@ -11,6 +11,8 @@ GET https://stream.example.com:8443/status-json.xsl
 ```
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\IcecastSource;
+
 $receiver->poll('wxyz', new IcecastSource('https://stream.example.com:8443', '/live.mp3'));
 ```
 

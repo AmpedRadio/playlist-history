@@ -2,19 +2,21 @@
 
 Each page says how plays arrive, what the messages look like, which fields are read and where the service documents it.
 
-| Source | How plays arrive | Start time | Length | Kind of item | Missed plays |
-|---|---|---|---|---|---|
-| [AzuraCast](sources/azuracast.md) | Sent to you, or you ask | Yes | Yes | The playlist's name | Last few items, in the same message |
-| [HLS](sources/hls.md), for streams that end in `.m3u8` | You look at the newest part | Sometimes | Sometimes | Ads, sometimes | No |
-| [Icecast](sources/icecast.md) | You ask | When first seen | No | No | No |
-| [LibreTime and Airtime](sources/libretime.md) | You ask | Yes | Yes | The station's own track types | The last item |
-| [Radio.co](sources/radio-co.md) | You ask | Yes | No | No | Last 20 items |
-| [Rivendell](sources/rivendell.md) | Sent to you | Yes | Yes | The cart's group | No |
-| [SHOUTcast](sources/shoutcast.md) | You ask | Yes | No | No | Usually the last 10 or 20 items |
-| [Stream](sources/stream.md), for almost any Icecast or SHOUTcast stream | You listen for a moment | When first seen | Rarely | No | No |
-| [Triton](sources/triton.md) | You ask | Yes | Usually | Ads and talk | Last 50 items, from at most 12 hours |
-| [Web requests](sources/web-request.md), for RadioBOSS, RadioDJ, mAirList, PlayIt Live and others | Sent to you | If the program sends it | Usually | Usually | No |
-| [Zetta](sources/zetta.md) | Sent to you | Yes | Yes | Yes | Items in the same message |
+| Source | Name | How plays arrive | Start time | Length | Kind of item | Missed plays |
+|---|---|---|---|---|---|---|
+| [AzuraCast](sources/azuracast.md) | `azuracast` | Sent to you, or you ask | Yes | Yes | The playlist's name | Last few items, in the same message |
+| [HLS](sources/hls.md), for streams that end in `.m3u8` | `hls` | You look at the newest part | Sometimes | Sometimes | Ads, sometimes | No |
+| [Icecast](sources/icecast.md) | `icecast` | You ask | When first seen | No | No | No |
+| [LibreTime and Airtime](sources/libretime.md) | `libretime` | You ask | Yes | Yes | The station's own track types | The last item |
+| [Radio.co](sources/radio-co.md) | `radio.co` | You ask | Yes | No | No | Last 20 items |
+| [Rivendell](sources/rivendell.md) | The one you choose | Sent to you | Yes | Yes | The cart's group | No |
+| [SHOUTcast](sources/shoutcast.md) | `shoutcast` | You ask | Yes | No | No | Usually the last 10 or 20 items |
+| [Stream](sources/stream.md), for almost any Icecast or SHOUTcast stream | `stream` | You listen for a moment | When first seen | Rarely | No | No |
+| [Triton](sources/triton.md) | `triton` | You ask | Yes | Usually | Ads and talk | Last 50 items, from at most 12 hours |
+| [Web requests](sources/web-request.md), for RadioBOSS, RadioDJ, mAirList, PlayIt Live and others | `web`, or the one you choose | Sent to you | If the program sends it | Usually | Usually | No |
+| [Zetta](sources/zetta.md) | `zetta` | Sent to you | Yes | Yes | Yes | Items in the same message |
+
+The name is what `$play->source` has, and what goes in `sourceRanking`. In the examples, `$receiver` is a [`PlayReceiver`](../README.md#receiving-plays).
 
 ## Adding a source
 

@@ -30,18 +30,18 @@ final readonly class StreamSource implements SourceInterface
 
     /**
      * @param string $url The address of the sound itself, not of a playlist. Never let visitors choose it.
-     * @param list<string> $redirectHosts Other hosts that the stream may send us to, such as "*.example.com" or "example.com:8000".
+     * @param list<string> $otherHosts Other hosts that the stream may send us to, such as "*.example.com" or "example.com:8000".
      *
      * @throws InvalidArgumentException when it is not a web address, or has a password in it
      */
     public function __construct(
         private string $url,
-        array $redirectHosts = [],
+        array $otherHosts = [],
         private StreamInfoFetcher $fetcher = new StreamInfoFetcher(),
     ) {
         $host = parse_url($url, PHP_URL_HOST);
         $port = parse_url($url, PHP_URL_PORT);
-        $this->policy = new UrlPolicy([is_string($host) ? $host . (is_int($port) ? ":{$port}" : '') : '', ...$redirectHosts]);
+        $this->policy = new UrlPolicy([is_string($host) ? $host . (is_int($port) ? ":{$port}" : '') : '', ...$otherHosts]);
 
         try {
             $this->policy->check($url);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmpedRadio\PlaylistHistory\Receiver;
 
+use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use AmpedRadio\PlaylistHistory\Exception\SourceUnavailableException;
 use AmpedRadio\PlaylistHistory\Exception\UnreadableMessageException;
 use AmpedRadio\PlaylistHistory\Play\PlayReport;
@@ -20,6 +21,7 @@ interface HistorySourceInterface extends SourceInterface
      *
      * @throws SourceUnavailableException
      * @throws UnreadableMessageException
+     * @throws InvalidArgumentException when the station ID cannot be used
      */
     public function history(string $station): array;
 }

@@ -10,6 +10,8 @@ use AmpedRadio\TrackMetadata\Name\TextDecoder;
  * Finds the ID3 tags inside a piece of sound from an HLS stream.
  *
  * They are the same as those in an MP3 file. HLS allows three kinds of files: only sound, MPEG transport streams and MP4.
+ *
+ * @internal
  */
 final readonly class Id3Reader
 {

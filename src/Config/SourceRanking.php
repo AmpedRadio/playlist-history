@@ -8,6 +8,8 @@ use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 
 /**
  * Which source to believe when several report the same station, such as the studio's own software and the stream.
+ *
+ * @internal
  */
 final readonly class SourceRanking
 {

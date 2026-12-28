@@ -49,6 +49,10 @@ A report can say more, such as `artist`, `type`, `startedAt`, `duration`, `album
 `PlayReceiver` records what a service says, along with anything that was missed since the last time:
 
 ```php
+use AmpedRadio\PlaylistHistory\Receiver\PlayReceiver;
+use AmpedRadio\PlaylistHistory\Source\AzuraCastReader;
+use AmpedRadio\PlaylistHistory\Source\RadioCoSource;
+
 $receiver = new PlayReceiver($history);
 
 // A service that sends a message when something changes
@@ -77,6 +81,9 @@ Reports may be late. When you read a history list, set `isPast: true` and pass `
 By default all sources count the same. When one is better, such as the studio's software, and another is a backup, say so:
 
 ```php
+use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
+
 $history = new PlaylistHistory($storage, new HistoryConfig(
     sourceRanking: ['rivendell', 'stream'],                // The best first
     stationSourceRankings: ['wxyz' => ['zetta', 'triton']], // Another one for some stations
@@ -88,7 +95,7 @@ $history = new PlaylistHistory($storage, new HistoryConfig(
 - When it returns, or sends its history later, its names and times replace those of the backup. An item is taken for the same one when both started within `startTolerance`. Slogans that a backup saved in the middle of a song stay, and you can hide those.
 - What you corrected or hid stays that way.
 
-Use the names in `$play->source`. Sources that are not in the list come last.
+Use the names in `$play->source`. [This table](docs/README.md) has those of the sources in this package. Sources that are not in the list come last.
 
 ### Times
 
@@ -97,6 +104,10 @@ All times are saved and returned in UTC. `startIsEstimated` is true when the sou
 To show and search by the station's own clock, set its time zone:
 
 ```php
+use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
+use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
+
 $history = new PlaylistHistory($storage, new HistoryConfig(
     timeZone: new DateTimeZone('America/New_York'),
     stationTimeZones: ['wxyz' => new DateTimeZone('America/Chicago')],
@@ -116,6 +127,9 @@ This also works on days when the clock changes, which have 23 or 25 hours.
 Titles are read as "Artist - Title". When a station adds its name or uses another order, say how it writes them:
 
 ```php
+use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
+
 $history = new PlaylistHistory($storage, new HistoryConfig(
     stationTitleFormats: [
         'deepdisco' => ['Deep Disco - {artist} - {title}'],
@@ -132,6 +146,9 @@ $history = new PlaylistHistory($storage, new HistoryConfig(
 Everything is saved with a type: song, ad, promo, jingle, talk, other or unknown. Only songs and unknown items are shown. Ask for more with `types`:
 
 ```php
+use AmpedRadio\PlaylistHistory\Play\ItemType;
+use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
+
 $history->search(new PlayQuery('wxyz', types: ItemType::cases()));
 ```
 
@@ -140,6 +157,10 @@ $history->search(new PlayQuery('wxyz', types: ItemType::cases()));
 Pass the source's own word for an item as `category`, and `TypeRules` works out the type:
 
 ```php
+use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
+use AmpedRadio\PlaylistHistory\Config\TypeRules;
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
+
 $history = new PlaylistHistory($storage, new HistoryConfig(
     typeRules: new TypeRules(
         categories: ['GOLD' => ItemType::Song, 'K7' => ItemType::Ad],
@@ -155,7 +176,7 @@ $history = new PlaylistHistory($storage, new HistoryConfig(
 4. Then the default categories, such as "commercial", "promo", "jingle" and "news".
 5. Then the length. An item reported as shorter than `minimumSongLength`, 30 seconds by default, is `Other`. A song that was cut short is still a song.
 
-Use `stationTypeRules` when stations need different rules. To find categories without a rule, and to sort the history again after changing the rules:
+Use `stationTypeRules` when stations need different rules. To find categories without a rule (leave out `from` for the whole history), and to sort the history again after changing the rules:
 
 ```php
 $history->categories('wxyz', from: $lastMonth); // Each category, how often it was used, and its type
@@ -171,6 +192,7 @@ composer require ampedradio/song-library
 ```
 
 ```php
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
 use AmpedRadio\SongLibrary\Lookup\TrackMetadataFinder;
 use AmpedRadio\SongLibrary\SongLibrary;
 use AmpedRadio\SongLibrary\Storage\SqlSongStorage;
@@ -203,6 +225,8 @@ Recording never waits for a lookup. A new song is shown with the names from the 
 ### Searching
 
 ```php
+use AmpedRadio\PlaylistHistory\Storage\PlayQuery;
+
 $page = $history->search(new PlayQuery('wxyz', from: $monday, until: $tuesday, text: 'santana'));
 $next = $history->search(new PlayQuery('wxyz', from: $monday, until: $tuesday, text: 'santana', olderThan: $page->next));
 ```
@@ -210,6 +234,9 @@ $next = $history->search(new PlayQuery('wxyz', from: $monday, until: $tuesday, t
 To leave out songs that were skipped after a few seconds, set `minimumPlayTime`:
 
 ```php
+use AmpedRadio\PlaylistHistory\Config\HistoryConfig;
+use AmpedRadio\PlaylistHistory\PlaylistHistory;
+
 $history = new PlaylistHistory($storage, new HistoryConfig(minimumPlayTime: 20.0));
 $history->search(new PlayQuery('wxyz', minimumPlayTime: 0.0)); // Still shows them all
 ```
@@ -219,7 +246,9 @@ They are saved like any other play, and `nowPlaying()` shows them while they las
 ### CSV files
 
 ```php
-$file = fopen('december.csv', 'w');
+use AmpedRadio\PlaylistHistory\Export\CsvExport;
+
+$file = fopen('december.csv', 'w') ?: throw new RuntimeException('The file could not be opened.');
 new CsvExport($history)->write('wxyz', '2026-12-01', '2026-12-31', $file);
 fclose($file);
 ```
@@ -229,6 +258,9 @@ The days and times are those of the station's [time zone](#times). Like everywhe
 Choose the columns, their headings and more with `CsvFormat`:
 
 ```php
+use AmpedRadio\PlaylistHistory\Export\CsvColumn;
+use AmpedRadio\PlaylistHistory\Export\CsvFormat;
+
 new CsvExport($history, new CsvFormat(
     columns: [CsvColumn::Date, CsvColumn::Start, 'Performer' => CsvColumn::Artist, CsvColumn::Title],
     separator: ';', // For Excel in countries that write "1,5"
@@ -240,12 +272,14 @@ Names come from outside, and a spreadsheet would run one that starts with "=" as
 ### Corrections
 
 ```php
+use AmpedRadio\PlaylistHistory\Play\ItemType;
+
 $history->correct($id, artist: 'Santana', type: ItemType::Song);
 $history->hide($id);
 $history->restore($id);
 ```
 
-Sources cannot change the details of a corrected play. `originalArtist` and `originalTitle` always have what the source sent.
+Sources cannot change the details of a corrected play. `originalArtist` and `originalTitle` always have what the source sent. `$history->find($id)` gives you one play, also when it is hidden.
 
 ### Original messages
 
@@ -269,7 +303,7 @@ composer check    # validate, formatting, strict static analysis and tests
 composer format   # fix formatting
 ```
 
-The MySQL and PostgreSQL tests are skipped unless `TEST_MYSQL_DSN` and `TEST_PGSQL_DSN` are set. GitHub always runs them.
+The MySQL, MariaDB and PostgreSQL tests are skipped unless `TEST_MYSQL_DSN` and `TEST_PGSQL_DSN` are set. GitHub always runs them.
 
 ## Security
 

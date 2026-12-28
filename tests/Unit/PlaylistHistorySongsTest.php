@@ -18,11 +18,13 @@ use AmpedRadio\PlaylistHistory\Tests\FakeFinder;
 use AmpedRadio\SongLibrary\SongLibrary;
 use AmpedRadio\SongLibrary\Storage\MemorySongStorage;
 use AmpedRadio\SongLibrary\Storage\SqlSongStorage;
+use DateTimeImmutable;
 use Override;
 use PDO;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Clock\ClockInterface;
 
 /**
  * How the history works together with a song library.
@@ -107,6 +109,46 @@ final class PlaylistHistorySongsTest extends TestCase
         self::assertNull($this->history->correct($play->id, type: ItemType::Ad)->songId);
         // The song itself did not change.
         self::assertSame('SMOOTH', $this->library->find((string) $play->songId)?->title);
+    }
+
+    #[Test]
+    public function it_prefers_every_detail_that_was_corrected_in_the_play(): void
+    {
+        $report = new PlayReport('wxyz', 'test', 'Santana - Smooth', isrc: 'USAR19900033');
+        $play = $this->history->record($report)->play;
+        $this->library->correct((string) $play->songId, album: 'Album', label: 'Label', isrc: 'GBAKW9500013');
+        $corrected = $this->history->correct($play->id, album: 'My album', label: 'My label');
+        [$details] = $this->history->details([$corrected]);
+
+        self::assertSame(['My album', 'My label', 'USAR19900033'], [$details->album, $details->label, $details->isrc]);
+    }
+
+    #[Test]
+    public function it_does_not_link_a_song_to_a_play_that_was_corrected_in_the_meantime(): void
+    {
+        // The library asks for the time while it looks for the song.
+        $clock = new class ($this->storage) implements ClockInterface {
+            public function __construct(
+                private readonly MemoryPlayStorage $storage,
+            ) {}
+
+            #[Override]
+            public function now(): DateTimeImmutable
+            {
+                $play = $this->storage->latest('wxyz');
+                $time = new DateTimeImmutable('2026-12-27 12:00:00 UTC');
+
+                if ($play !== null) {
+                    $this->storage->save($play->withCorrection($time, null, 'Corrected', null, null, null));
+                }
+
+                return $time;
+            }
+        };
+        $history = new PlaylistHistory($this->storage, clock: $this->clock, songs: new SongLibrary(new MemorySongStorage(), $this->finder, clock: $clock));
+        $play = $history->record(new PlayReport('wxyz', 'test', 'Santana - Smooth'))->play;
+
+        self::assertSame(['Corrected', null], [$play->title, $play->songId]);
     }
 
     #[Test]

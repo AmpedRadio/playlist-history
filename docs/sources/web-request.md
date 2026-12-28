@@ -7,6 +7,8 @@ Most playout software can call a web address when an item starts, and lets you c
 You make a web address, and the software calls it. This example works without a framework:
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\WebRequestReader;
+
 if (! hash_equals($secretKey, (string) ($_GET['key'] ?? ''))) {
     http_response_code(403);
     exit;
@@ -87,6 +89,9 @@ artist=$artist_enc$&title=$title_enc$&album=$album_enc$&label=$label_enc$&isrc=$
 RadioDJ sends the type as a number, so tell your rules what they mean:
 
 ```php
+use AmpedRadio\PlaylistHistory\Config\TypeRules;
+use AmpedRadio\PlaylistHistory\Play\ItemType;
+
 new TypeRules(categories: [
     '0' => ItemType::Song, '1' => ItemType::Jingle, '2' => ItemType::Jingle, '3' => ItemType::Talk, '4' => ItemType::Ad,
     '5' => ItemType::Other, '8' => ItemType::Talk, '9' => ItemType::Song, '10' => ItemType::Talk, '14' => ItemType::Promo,

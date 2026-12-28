@@ -12,6 +12,8 @@ GET https://stream.example.com:8000/played?sid=1&type=json
 ```
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\ShoutcastSource;
+
 $receiver->poll('wxyz', new ShoutcastSource('https://stream.example.com:8000', streamId: 1));
 ```
 

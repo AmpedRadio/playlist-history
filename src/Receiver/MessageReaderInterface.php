@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmpedRadio\PlaylistHistory\Receiver;
 
+use AmpedRadio\PlaylistHistory\Exception\InvalidArgumentException;
 use AmpedRadio\PlaylistHistory\Exception\UnreadableMessageException;
 
 /**
@@ -18,6 +19,7 @@ interface MessageReaderInterface
      * @param string $station Your own ID for the station that the message is about.
      *
      * @throws UnreadableMessageException
+     * @throws InvalidArgumentException when the station ID cannot be used
      */
     public function read(string $station, string $message): StationUpdate;
 }

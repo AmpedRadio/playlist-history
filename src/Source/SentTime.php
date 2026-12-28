@@ -10,6 +10,8 @@ use DateTimeZone;
 
 /**
  * Reads times in the ways that software writes them: "2026-12-27T12:00:00Z", "2026-12-27 12:00:00" or "1798372800".
+ *
+ * @internal
  */
 final readonly class SentTime
 {

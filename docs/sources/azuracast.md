@@ -7,6 +7,8 @@
 **AzuraCast sends them (best).** Add a web hook of the type "Generic Web Hook" to the station, with your address and the trigger for when the song changes. AzuraCast sends a `POST` request with the message as JSON.
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\AzuraCastReader;
+
 $update = new AzuraCastReader()->read('wxyz', $requestBody);
 $receiver->receive($update);
 ```
@@ -20,6 +22,8 @@ GET https://radio.example.com/api/nowplaying/{station}
 ```
 
 ```php
+use AmpedRadio\PlaylistHistory\Source\AzuraCastSource;
+
 $receiver->poll('wxyz', new AzuraCastSource('https://radio.example.com', 'my_station'));
 ```
 
